@@ -4,11 +4,14 @@ import (
 	"context"
 	"fmt"
 	"testing"
+	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
 	posts_client "github.com/koliader/tellmi-sdk/clients/posts"
 	users_client "github.com/koliader/tellmi-sdk/clients/users"
 	"github.com/koliader/tellmi-sdk/model"
 	"github.com/stretchr/testify/require"
+	"golang.org/x/crypto/bcrypt"
 )
 
 type testClients struct {
@@ -26,8 +29,24 @@ func newTestClients(t *testing.T) *testClients {
 
 func createTestAdmin(t *testing.T) struct{ Username, Password string } {
 	t.Helper()
-	t.Skip("admin creation requires direct DB access")
-	return struct{ Username, Password string }{"", ""}
+
+	username := fmt.Sprintf("admin_%d", time.Now().UnixNano())
+	password := "adminpass123"
+
+	hashed, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+	require.NoError(t, err)
+
+	pool, err := pgxpool.New(context.Background(), testCfg.DBSource)
+	require.NoError(t, err)
+	defer pool.Close()
+
+	_, err = pool.Exec(context.Background(),
+		`INSERT INTO "Users" (role, password, username) VALUES ($1, $2, $3)`,
+		"ADMIN", string(hashed), username,
+	)
+	require.NoError(t, err)
+
+	return struct{ Username, Password string }{username, password}
 }
 
 func registerTestUser(t *testing.T, c *users_client.Client, username, password string) {
