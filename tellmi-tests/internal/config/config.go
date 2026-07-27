@@ -1,25 +1,16 @@
 package config
 
-import "github.com/spf13/viper"
+import sdkconfig "github.com/koliader/tellmi-sdk/config"
 
 type Config struct {
+	DBSource            string `mapstructure:"DB_SOURCE"`
 	UsersServiceAddress string `mapstructure:"USERS_SERVICE_ADDRESS"`
 	PostsServiceAddress string `mapstructure:"POSTS_SERVICE_ADDRESS"`
-	// ServerAddress       string `mapstructure:"SERVER_ADDRESS"`
-	TokenKey    string `mapstructure:"TOKEN_KEY"`
-	Environment string `mapstructure:"ENVIRONMENT"`
+	TokenKey            string `mapstructure:"TOKEN_KEY"`
+	Environment         string `mapstructure:"ENVIRONMENT"`
 }
 
 func LoadConfig(path string) (config Config, err error) {
-	viper.AddConfigPath(path)
-	viper.SetConfigName("app")
-	viper.SetConfigType("env")
-	viper.AutomaticEnv()
-
-	err = viper.ReadInConfig()
-	if err != nil {
-		return
-	}
-	err = viper.Unmarshal(&config)
+	err = sdkconfig.LoadConfig(path, &config)
 	return
 }

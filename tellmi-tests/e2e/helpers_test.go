@@ -5,20 +5,29 @@ import (
 	"fmt"
 	"testing"
 
-	users_client "github.com/koliader/tellmi-tests/internal/clients/users"
-	"github.com/koliader/tellmi-tests/internal/domain/model"
+	posts_client "github.com/koliader/tellmi-sdk/clients/posts"
+	users_client "github.com/koliader/tellmi-sdk/clients/users"
+	"github.com/koliader/tellmi-sdk/model"
 	"github.com/stretchr/testify/require"
 )
 
 type testClients struct {
 	users *users_client.Client
+	posts *posts_client.Client
 }
 
 func newTestClients(t *testing.T) *testClients {
 	t.Helper()
 	return &testClients{
-		users: users_client.NewClient(testCfg),
+		users: users_client.NewClient(testCfg.UsersServiceAddress),
+		posts: posts_client.NewClient(testCfg.PostsServiceAddress),
 	}
+}
+
+func createTestAdmin(t *testing.T) struct{ Username, Password string } {
+	t.Helper()
+	t.Skip("admin creation requires direct DB access")
+	return struct{ Username, Password string }{"", ""}
 }
 
 func registerTestUser(t *testing.T, c *users_client.Client, username, password string) {

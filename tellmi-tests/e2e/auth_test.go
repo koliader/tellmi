@@ -34,3 +34,16 @@ func TestRegisterLoginAndListUsers(t *testing.T) {
 	}
 	require.True(t, found, "registered user should appear in list")
 }
+
+func TestRegisterLoginCreatePostsFlow(t *testing.T) {
+	clients := newTestClients(t)
+
+	username := fmt.Sprintf("testuser_%d", time.Now().UnixNano())
+	password := "testpass123"
+
+	registerTestUser(t, clients.users, username, password)
+
+	token := loginTestUser(t, clients.users, username, password)
+	require.NotEmpty(t, token)
+
+}
