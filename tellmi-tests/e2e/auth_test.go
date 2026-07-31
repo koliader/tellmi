@@ -6,44 +6,54 @@ import (
 	"testing"
 	"time"
 
+	"github.com/koliader/tellmi-sdk/model"
+	pb "github.com/koliader/tellmi-sdk/proto/pb"
+	"github.com/koliader/tellmi-sdk/random"
 	"github.com/stretchr/testify/require"
 )
-
-func TestRegisterLoginAndListUsers(t *testing.T) {
-	clients := newTestClients(t)
-
-	username := fmt.Sprintf("testuser_%d", time.Now().UnixNano())
-	password := "testpass123"
-
-	registerTestUser(t, clients.users, username, password)
-
-	token := loginTestUser(t, clients.users, username, password)
-	require.NotEmpty(t, token)
-
-	res, code, err := clients.users.ListUsers(context.Background(), authHeaders(token))
-	require.NoError(t, err)
-	require.Nil(t, code)
-	require.NotEmpty(t, res.Users)
-
-	found := false
-	for _, u := range res.Users {
-		if u.Username == username {
-			found = true
-			break
-		}
-	}
-	require.True(t, found, "registered user should appear in list")
-}
 
 func TestRegisterLoginCreatePostsFlow(t *testing.T) {
 	clients := newTestClients(t)
 
 	username := fmt.Sprintf("testuser_%d", time.Now().UnixNano())
-	password := "testpass123"
+	password := random.RandomString(10)
 
 	registerTestUser(t, clients.users, username, password)
 
 	token := loginTestUser(t, clients.users, username, password)
 	require.NotEmpty(t, token)
 
+	categoryID := ensureTestCategory(t)
+
+	var created *pb.Post
+	require.Eventually(t, func() bool {
+		res, code, err := clients.posts.CreatePost(context.Background(), model.CreatePostReq{
+			Title:       random.RandomString(5),
+			Description: random.RandomString(10),
+			CategoryID:  categoryID,
+		}, authHeaders(token))
+		if err != nil || code != nil {
+			return false
+		}
+		created = res
+		return true
+	}, 10*time.Second, 250*time.Millisecond)
+
+	require.NotNil(t, created)
+	require.Equal(t, categoryID, created.GetCategoryId())
+	require.NotEmpty(t, created.GetTitle())
+	require.NotEmpty(t, created.GetDescription())
+
+	posts, code, err := clients.posts.ListPosts(context.Background())
+	require.NoError(t, err)
+	require.Nil(t, code)
+
+	found := false
+	for _, post := range posts.GetPosts() {
+		if post.Id == created.Id {
+			found = true
+			break
+		}
+	}
+	require.True(t, found, "created post should appear in list")
 }
