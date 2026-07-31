@@ -57,3 +57,23 @@ func TestRegisterLoginCreatePostsFlow(t *testing.T) {
 	}
 	require.True(t, found, "created post should appear in list")
 }
+
+func TestUpdateUser(t *testing.T) {
+	clients := newTestClients(t)
+
+	username := fmt.Sprintf("user_%v", random.RandomString(5))
+	password := random.RandomString(10)
+	registerTestUser(t, clients.users, username, password)
+
+	token := loginTestUser(t, clients.users, username, password)
+	require.NotEmpty(t, token)
+
+	newUsername := fmt.Sprintf("updated_%v", random.RandomString(5))
+	_, code, err := clients.users.UpdateUser(context.Background(), model.UpdateUserReq{
+		Username: newUsername,
+	}, authHeaders(token))
+	require.NoError(t, err)
+	require.Nil(t, code)
+
+	loginTestUser(t, clients.users, newUsername, password)
+}
