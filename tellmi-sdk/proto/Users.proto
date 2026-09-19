@@ -10,7 +10,8 @@ service Users {
   rpc Register(RegisterReq) returns (AuthRes) {}
   rpc Login(LoginReq) returns (AuthRes) {}
   rpc Refresh(RefreshReq) returns (RefreshRes) {}
-  rpc GetUserById(IdReq) returns (UserRes) {}
+  rpc GetUserById(IdReq) returns (UserRes) {} 
+  rpc GetMe(Empty) returns (UserRes) {}
   rpc ListUsers(Empty) returns (ListUserRes) {}
   rpc UpdateUser(UpdateUserReq) returns (UserRes) {}
 }
