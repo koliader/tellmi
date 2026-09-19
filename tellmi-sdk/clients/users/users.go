@@ -71,6 +71,20 @@ func (c *Client) GetUserById(ctx context.Context, req *model.IDReq, headers mode
 	return res, nil, nil
 }
 
+func (c *Client) GetMe(ctx context.Context, headers model.AuthHeaders) (*pb.UserRes, *codes.Code, error) {
+	authCtx := middleware.CreateAuthMetadata(ctx, headers.Token)
+	if err := c.Connect(&ctx); err != nil {
+		return nil, nil, err
+	}
+
+	res, err := usersGrpcServiceClient.GetMe(authCtx, &pb.Empty{})
+	if err != nil {
+		return nil, errgrpc.GetErrorCode(err), errgrpc.ErrorResponse(err)
+	}
+
+	return res, nil, nil
+}
+
 func (c *Client) ListUsers(ctx context.Context, headers model.AuthHeaders) (*pb.ListUserRes, *codes.Code, error) {
 	authCtx := middleware.CreateAuthMetadata(ctx, headers.Token)
 	if err := c.Connect(&ctx); err != nil {
