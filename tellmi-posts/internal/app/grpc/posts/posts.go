@@ -29,8 +29,6 @@ func (s *Server) ListPosts(ctx context.Context, req *pb.PaginationReq) (*pb.List
 	if err != nil {
 		return nil, err
 	}
-	// convertedPosts := converter.ConverPostRows(*posts)
-	// res := pb.ListPostsRes{Posts: convertedPosts}
 	return posts, nil
 }
 

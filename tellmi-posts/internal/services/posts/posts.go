@@ -71,8 +71,7 @@ func (s *Service) ListPosts(
 	limit := req.GetLimit()
 	offset := req.GetOffset()
 
-	// Windows inside the cached feed are served straight from Redis. Deep
-	// pagination beyond the feed depth goes directly to PostgreSQL.
+	// 1. Windows inside the cached feed are served straight from Redis.
 	if int(offset)+int(limit) <= feedDepth {
 		cachedPosts, found, err := s.postsCache.GetFeed(ctx, int(limit), int(offset))
 		if err != nil {
@@ -85,7 +84,31 @@ func (s *Service) ListPosts(
 		}
 	}
 
-	// 2. Get posts from PostgreSQL (refill the whole feed depth on a miss).
+	// 2. Windows beyond the feed depth go directly to PostgreSQL with the
+	// real LIMIT/OFFSET, since the cached feed does not cover that range.
+	if int(offset)+int(limit) > feedDepth {
+		dbPosts, err := s.store.ListPosts(
+			ctx,
+			db.ListPostsParams{
+				PageLimit:  limit,
+				PageOffset: offset,
+			},
+		)
+		if err != nil {
+			return nil, errsvc.ErrorResponse(
+				codes.Internal,
+				"error to list posts: %v",
+				err,
+			)
+		}
+
+		return &pb.ListPostsRes{
+			Posts: converter.ConvertPostRows(dbPosts),
+		}, nil
+	}
+
+	// 3. Windows inside the feed depth are served from a full feedDepth
+	// refill (so the cache ends up holding the whole feed on a miss).
 	dbPosts, err := s.store.ListPosts(
 		ctx,
 		db.ListPostsParams{
@@ -101,21 +124,25 @@ func (s *Service) ListPosts(
 		)
 	}
 
-	// 3. Convert DB models -> protobuf models.
+	// 4. Convert DB models -> protobuf models.
 	posts := converter.ConvertPostRows(dbPosts)
 
-	// 4. Refill the feed and serve the requested window from it.
-	if int(offset)+int(limit) <= feedDepth {
-		if err := s.postsCache.SetFeed(ctx, posts); err != nil {
-			log.Warn().Err(err).Msg("failed to cache posts feed")
-		}
-
-		start := min(offset, int32(len(posts)))
-		end := min(offset+limit, int32(len(posts)))
-		posts = posts[start:end]
+	// 5. Refill the feed and serve the requested window from it.
+	if err := s.postsCache.SetFeed(ctx, posts); err != nil {
+		log.Warn().Err(err).Msg("failed to cache posts feed")
 	}
 
-	// 5. Return response.
+	start := int(offset)
+	end := int(offset) + int(limit)
+	if start > len(posts) {
+		start = len(posts)
+	}
+	if end > len(posts) {
+		end = len(posts)
+	}
+	posts = posts[start:end]
+
+	// 6. Return response.
 	return &pb.ListPostsRes{
 		Posts: posts,
 	}, nil
