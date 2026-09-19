@@ -35,7 +35,7 @@ func (s *Server) createPost(ctx *gin.Context) {
 
 func (s *Server) listPosts(ctx *gin.Context) {
 	var req model.PaginationReq
-	if err := ctx.ShouldBindUri(&req); err != nil {
+	if err := ctx.ShouldBindQuery(&req); err != nil {
 		ctx.JSON(http.StatusBadRequest, api_error.ErrorInvalidArguments(err))
 		return
 	}

@@ -5,9 +5,9 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
-	"github.com/koliader/tellmi-sdk/model"
 	api_error "github.com/koliader/tellmi-gateway/internal/lib/error/api"
 	"github.com/koliader/tellmi-gateway/internal/lib/middleware"
+	"github.com/koliader/tellmi-sdk/model"
 )
 
 func (s *Server) register(ctx *gin.Context) {
@@ -89,6 +89,24 @@ func (s *Server) getUserById(ctx *gin.Context) {
 		return
 	}
 	ctx.JSON(http.StatusOK, res.User)
+}
+
+func (s *Server) GetMe(ctx *gin.Context) {
+	c, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+
+	authPayload := ctx.MustGet(middleware.AuthorizationPayloadKey).(*string)
+	headers := model.AuthHeaders{
+		Token: *authPayload,
+	}
+
+	res, code, err := s.usersClient.GetMe(c, headers)
+	if err != nil {
+		ctx.JSON(api_error.ErrorCode(code), api_error.ErrorResponse(err))
+		return
+	}
+	ctx.JSON(http.StatusOK, res.User)
+
 }
 
 func (s *Server) listUsers(ctx *gin.Context) {

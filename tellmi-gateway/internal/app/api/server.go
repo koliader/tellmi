@@ -9,10 +9,10 @@ import (
 	"github.com/gin-gonic/gin"
 	"go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin"
 
-	posts_client "github.com/koliader/tellmi-sdk/clients/posts"
-	users_client "github.com/koliader/tellmi-sdk/clients/users"
 	"github.com/koliader/tellmi-gateway/internal/config"
 	"github.com/koliader/tellmi-gateway/internal/lib/middleware"
+	posts_client "github.com/koliader/tellmi-sdk/clients/posts"
+	users_client "github.com/koliader/tellmi-sdk/clients/users"
 	"github.com/koliader/tellmi-sdk/token"
 )
 
@@ -75,6 +75,7 @@ func (s *Server) setupRouter() {
 
 	// users
 	router.GET("/users/:id", s.getUserById)
+	authRoutes.GET("/me", s.GetMe)
 	adminRoutes.GET("/users", s.listUsers)
 	authRoutes.PUT("/users", s.updateUser)
 
