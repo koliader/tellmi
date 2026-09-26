@@ -16,3 +16,7 @@ WHERE id = $1;
 UPDATE categories
 SET name = $2
 WHERE id = $1;
+
+-- name: DeleteCategory :exec
+DELETE FROM categories
+WHERE id = $1;

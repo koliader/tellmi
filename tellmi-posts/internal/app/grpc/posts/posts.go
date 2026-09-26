@@ -104,6 +104,19 @@ func (s *Server) EditCategory(ctx context.Context, req *pb.EditCategoryReq) (*pb
 	return &pb.Success{Message: "category updated"}, nil
 }
 
+func (s *Server) DeleteCategory(ctx context.Context, req *pb.GetByIDReq) (*pb.Success, error) {
+	_, err := s.middleware.AuthorizeAdmin(ctx)
+	if err != nil {
+		return nil, errsvc.ErrorResponse(codes.Unauthenticated, "error to authorize admin: %v", err)
+	}
+
+	err = s.categories_service.DeleteCategory(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	return &pb.Success{Message: "category deleted"}, nil
+}
+
 // Comments
 
 func (s *Server) CreateComment(ctx context.Context, req *pb.CreateCommentReq) (*pb.Comment, error) {
