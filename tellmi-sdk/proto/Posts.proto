@@ -18,6 +18,7 @@ service Posts {
   rpc CreateCategory(CreateCategoryReq) returns (Category) {}
   rpc ListCategories(Empty) returns (ListCategoriesRes) {}
   rpc EditCategory(EditCategoryReq) returns (Success) {}
+  rpc DeleteCategory(GetByIDReq) returns (Success) {}
 
   //comments
   rpc CreateComment(CreateCommentReq) returns (Comment) {}

@@ -144,6 +144,25 @@ func (c *Client) EditCategory(ctx context.Context, req model.EditCategoryReq, he
 	return res, nil, nil
 }
 
+func (c *Client) DeleteCategory(ctx context.Context, req *model.IDReq, headers model.AuthHeaders) (*pb.Success, *codes.Code, error) {
+	authCtx := middleware.CreateAuthMetadata(ctx, headers.Token)
+	if err := c.Connect(&ctx); err != nil {
+		return nil, nil, err
+	}
+
+	id, err := strconv.ParseInt(req.ID, 10, 64)
+	if err != nil {
+		return nil, nil, errgrpc.ErrorResponse(err)
+	}
+
+	res, err := postsGrpcServiceClient.DeleteCategory(authCtx, &pb.GetByIDReq{Id: id})
+	if err != nil {
+		return nil, errgrpc.GetErrorCode(err), errgrpc.ErrorResponse(err)
+	}
+
+	return res, nil, nil
+}
+
 // Comments
 
 func (c *Client) CreateComment(ctx context.Context, req model.CreateCommentReq, headers model.AuthHeaders) (*pb.Comment, *codes.Code, error) {
