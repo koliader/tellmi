@@ -29,8 +29,6 @@ func (s *Server) ListPosts(ctx context.Context, req *pb.PaginationReq) (*pb.List
 	if err != nil {
 		return nil, err
 	}
-	// convertedPosts := converter.ConverPostRows(*posts)
-	// res := pb.ListPostsRes{Posts: convertedPosts}
 	return posts, nil
 }
 
@@ -104,6 +102,19 @@ func (s *Server) EditCategory(ctx context.Context, req *pb.EditCategoryReq) (*pb
 		return nil, err
 	}
 	return &pb.Success{Message: "category updated"}, nil
+}
+
+func (s *Server) DeleteCategory(ctx context.Context, req *pb.GetByIDReq) (*pb.Success, error) {
+	_, err := s.middleware.AuthorizeAdmin(ctx)
+	if err != nil {
+		return nil, errsvc.ErrorResponse(codes.Unauthenticated, "error to authorize admin: %v", err)
+	}
+
+	err = s.categories_service.DeleteCategory(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	return &pb.Success{Message: "category deleted"}, nil
 }
 
 // Comments

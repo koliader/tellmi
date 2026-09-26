@@ -46,3 +46,18 @@ func (s *Service) EditCategory(ctx context.Context, req *pb.EditCategoryReq) err
 	}
 	return nil
 }
+
+func (s *Service) DeleteCategory(ctx context.Context, req *pb.GetByIDReq) error {
+	_, err := s.store.GetCategoryById(ctx, req.GetId())
+	if err != nil {
+		if err == pgx.ErrNoRows {
+			return errsvc.ErrorResponse(codes.NotFound, "category not found")
+		}
+		return errsvc.ErrorResponse(codes.Internal, "error to get category")
+	}
+	err = s.store.DeleteCategory(ctx, req.GetId())
+	if err != nil {
+		return errsvc.ErrorResponse(codes.Internal, "error to delete category")
+	}
+	return nil
+}
