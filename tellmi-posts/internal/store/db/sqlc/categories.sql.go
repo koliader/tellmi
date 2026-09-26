@@ -11,16 +11,22 @@ import (
 
 const createCategory = `-- name: CreateCategory :one
 INSERT INTO categories (
-  name
+  name,
+  color
 ) VALUES (
-  $1
-) RETURNING id, name
+  $1, $2
+) RETURNING id, name, color
 `
 
-func (q *Queries) CreateCategory(ctx context.Context, name string) (Category, error) {
-	row := q.db.QueryRow(ctx, createCategory, name)
+type CreateCategoryParams struct {
+	Name  string  `json:"name"`
+	Color *string `json:"color"`
+}
+
+func (q *Queries) CreateCategory(ctx context.Context, arg CreateCategoryParams) (Category, error) {
+	row := q.db.QueryRow(ctx, createCategory, arg.Name, arg.Color)
 	var i Category
-	err := row.Scan(&i.ID, &i.Name)
+	err := row.Scan(&i.ID, &i.Name, &i.Color)
 	return i, err
 }
 
@@ -36,34 +42,36 @@ func (q *Queries) DeleteCategory(ctx context.Context, id int64) error {
 
 const editCategory = `-- name: EditCategory :exec
 UPDATE categories
-SET name = $2
+SET name = $2,
+color = $3
 WHERE id = $1
 `
 
 type EditCategoryParams struct {
-	ID   int64  `json:"id"`
-	Name string `json:"name"`
+	ID    int64   `json:"id"`
+	Name  string  `json:"name"`
+	Color *string `json:"color"`
 }
 
 func (q *Queries) EditCategory(ctx context.Context, arg EditCategoryParams) error {
-	_, err := q.db.Exec(ctx, editCategory, arg.ID, arg.Name)
+	_, err := q.db.Exec(ctx, editCategory, arg.ID, arg.Name, arg.Color)
 	return err
 }
 
 const getCategoryById = `-- name: GetCategoryById :one
-SELECT id, name FROM categories
+SELECT id, name, color FROM categories
 WHERE id = $1
 `
 
 func (q *Queries) GetCategoryById(ctx context.Context, id int64) (Category, error) {
 	row := q.db.QueryRow(ctx, getCategoryById, id)
 	var i Category
-	err := row.Scan(&i.ID, &i.Name)
+	err := row.Scan(&i.ID, &i.Name, &i.Color)
 	return i, err
 }
 
 const listCategories = `-- name: ListCategories :many
-SELECT id, name FROM categories
+SELECT id, name, color FROM categories
 `
 
 func (q *Queries) ListCategories(ctx context.Context) ([]Category, error) {
@@ -75,7 +83,7 @@ func (q *Queries) ListCategories(ctx context.Context) ([]Category, error) {
 	items := []Category{}
 	for rows.Next() {
 		var i Category
-		if err := rows.Scan(&i.ID, &i.Name); err != nil {
+		if err := rows.Scan(&i.ID, &i.Name, &i.Color); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

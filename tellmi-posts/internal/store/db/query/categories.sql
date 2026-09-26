@@ -1,8 +1,9 @@
 -- name: CreateCategory :one
 INSERT INTO categories (
-  name
+  name,
+  color
 ) VALUES (
-  $1
+  $1, $2
 ) RETURNING *;
 
 -- name: ListCategories :many
@@ -14,7 +15,8 @@ WHERE id = $1;
 
 -- name: EditCategory :exec
 UPDATE categories
-SET name = $2
+SET name = $2,
+color = $3
 WHERE id = $1;
 
 -- name: DeleteCategory :exec
