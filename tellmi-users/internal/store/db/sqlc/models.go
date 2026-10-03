@@ -29,9 +29,14 @@ type RefreshToken struct {
 }
 
 type User struct {
-	ID        uuid.UUID `json:"id"`
-	Role      string    `json:"role"`
-	Password  string    `json:"password"`
-	Username  string    `json:"username"`
-	IsBlocked bool      `json:"is_blocked"`
+	ID              uuid.UUID          `json:"id"`
+	Role            string             `json:"role"`
+	Password        string             `json:"password"`
+	Username        string             `json:"username"`
+	IsBlocked       bool               `json:"is_blocked"`
+	Email           *string            `json:"email"`
+	CreatedAt       time.Time          `json:"created_at"`
+	Bio             *string            `json:"bio"`
+	Avatar          []byte             `json:"avatar"`
+	AvatarUpdatedAt pgtype.Timestamptz `json:"avatar_updated_at"`
 }

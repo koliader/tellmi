@@ -9,24 +9,27 @@ import (
 	"context"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const createUser = `-- name: CreateUser :one
 INSERT INTO users (
   password,
-  username
+  username,
+  email
 ) VALUES (
-  $1, $2
-) RETURNING id, role, password, username, is_blocked
+  $1, $2, $3
+) RETURNING id, role, password, username, is_blocked, email, created_at, bio, avatar, avatar_updated_at
 `
 
 type CreateUserParams struct {
-	Password string `json:"password"`
-	Username string `json:"username"`
+	Password string  `json:"password"`
+	Username string  `json:"username"`
+	Email    *string `json:"email"`
 }
 
 func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, error) {
-	row := q.db.QueryRow(ctx, createUser, arg.Password, arg.Username)
+	row := q.db.QueryRow(ctx, createUser, arg.Password, arg.Username, arg.Email)
 	var i User
 	err := row.Scan(
 		&i.ID,
@@ -34,12 +37,66 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.Password,
 		&i.Username,
 		&i.IsBlocked,
+		&i.Email,
+		&i.CreatedAt,
+		&i.Bio,
+		&i.Avatar,
+		&i.AvatarUpdatedAt,
+	)
+	return i, err
+}
+
+const getUserAvatar = `-- name: GetUserAvatar :one
+SELECT
+  avatar,
+  avatar_updated_at
+FROM users
+WHERE id = $1
+`
+
+type GetUserAvatarRow struct {
+	Avatar          []byte             `json:"avatar"`
+	AvatarUpdatedAt pgtype.Timestamptz `json:"avatar_updated_at"`
+}
+
+// Deliberately selects the two avatar columns rather than the whole row. This is
+// on the serving path for every page view that shows an avatar, and `SELECT *`
+// here would drag the password hash along with it.
+//
+// A user with no avatar returns one row with NULLs; a user who does not exist
+// returns no rows, which is what separates "no avatar" from "no such user".
+func (q *Queries) GetUserAvatar(ctx context.Context, id uuid.UUID) (GetUserAvatarRow, error) {
+	row := q.db.QueryRow(ctx, getUserAvatar, id)
+	var i GetUserAvatarRow
+	err := row.Scan(&i.Avatar, &i.AvatarUpdatedAt)
+	return i, err
+}
+
+const getUserByEmail = `-- name: GetUserByEmail :one
+SELECT id, role, password, username, is_blocked, email, created_at, bio, avatar, avatar_updated_at FROM users
+WHERE lower(email) = lower($1)
+`
+
+func (q *Queries) GetUserByEmail(ctx context.Context, lower string) (User, error) {
+	row := q.db.QueryRow(ctx, getUserByEmail, lower)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Role,
+		&i.Password,
+		&i.Username,
+		&i.IsBlocked,
+		&i.Email,
+		&i.CreatedAt,
+		&i.Bio,
+		&i.Avatar,
+		&i.AvatarUpdatedAt,
 	)
 	return i, err
 }
 
 const getUserById = `-- name: GetUserById :one
-SELECT id, role, password, username, is_blocked FROM users 
+SELECT id, role, password, username, is_blocked, email, created_at, bio, avatar, avatar_updated_at FROM users
 WHERE id = $1
 `
 
@@ -52,12 +109,17 @@ func (q *Queries) GetUserById(ctx context.Context, id uuid.UUID) (User, error) {
 		&i.Password,
 		&i.Username,
 		&i.IsBlocked,
+		&i.Email,
+		&i.CreatedAt,
+		&i.Bio,
+		&i.Avatar,
+		&i.AvatarUpdatedAt,
 	)
 	return i, err
 }
 
 const getUserByUsername = `-- name: GetUserByUsername :one
-SELECT id, role, password, username, is_blocked FROM users 
+SELECT id, role, password, username, is_blocked, email, created_at, bio, avatar, avatar_updated_at FROM users
 WHERE username = $1
 `
 
@@ -70,12 +132,30 @@ func (q *Queries) GetUserByUsername(ctx context.Context, username string) (User,
 		&i.Password,
 		&i.Username,
 		&i.IsBlocked,
+		&i.Email,
+		&i.CreatedAt,
+		&i.Bio,
+		&i.Avatar,
+		&i.AvatarUpdatedAt,
 	)
 	return i, err
 }
 
+const isUserBlocked = `-- name: IsUserBlocked :one
+SELECT is_blocked FROM users WHERE id = $1
+`
+
+// Used by the gateway to reject requests from blocked accounts without a full
+// user lookup.
+func (q *Queries) IsUserBlocked(ctx context.Context, id uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, isUserBlocked, id)
+	var is_blocked bool
+	err := row.Scan(&is_blocked)
+	return is_blocked, err
+}
+
 const listUsers = `-- name: ListUsers :many
-SELECT id, role, password, username, is_blocked FROM users
+SELECT id, role, password, username, is_blocked, email, created_at, bio, avatar, avatar_updated_at FROM users ORDER BY username
 `
 
 func (q *Queries) ListUsers(ctx context.Context) ([]User, error) {
@@ -93,6 +173,11 @@ func (q *Queries) ListUsers(ctx context.Context) ([]User, error) {
 			&i.Password,
 			&i.Username,
 			&i.IsBlocked,
+			&i.Email,
+			&i.CreatedAt,
+			&i.Bio,
+			&i.Avatar,
+			&i.AvatarUpdatedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -104,20 +189,19 @@ func (q *Queries) ListUsers(ctx context.Context) ([]User, error) {
 	return items, nil
 }
 
-const updateUser = `-- name: UpdateUser :one
+const removeUserAvatar = `-- name: RemoveUserAvatar :one
 UPDATE users
-SET username = $2
+SET
+  avatar            = NULL,
+  avatar_updated_at = NULL
 WHERE id = $1
-RETURNING id, role, password, username, is_blocked
+RETURNING id, role, password, username, is_blocked, email, created_at, bio, avatar, avatar_updated_at
 `
 
-type UpdateUserParams struct {
-	ID       uuid.UUID `json:"id"`
-	Username string    `json:"username"`
-}
-
-func (q *Queries) UpdateUser(ctx context.Context, arg UpdateUserParams) (User, error) {
-	row := q.db.QueryRow(ctx, updateUser, arg.ID, arg.Username)
+// Clears the timestamp too. Leaving it behind would let a later upload collide
+// with an ETag a client already cached, which would serve the removed image.
+func (q *Queries) RemoveUserAvatar(ctx context.Context, id uuid.UUID) (User, error) {
+	row := q.db.QueryRow(ctx, removeUserAvatar, id)
 	var i User
 	err := row.Scan(
 		&i.ID,
@@ -125,6 +209,134 @@ func (q *Queries) UpdateUser(ctx context.Context, arg UpdateUserParams) (User, e
 		&i.Password,
 		&i.Username,
 		&i.IsBlocked,
+		&i.Email,
+		&i.CreatedAt,
+		&i.Bio,
+		&i.Avatar,
+		&i.AvatarUpdatedAt,
+	)
+	return i, err
+}
+
+const setUserAvatar = `-- name: SetUserAvatar :one
+UPDATE users
+SET
+  avatar            = $2,
+  avatar_updated_at = now()
+WHERE id = $1
+RETURNING id, role, password, username, is_blocked, email, created_at, bio, avatar, avatar_updated_at
+`
+
+type SetUserAvatarParams struct {
+	ID     uuid.UUID `json:"id"`
+	Avatar []byte    `json:"avatar"`
+}
+
+// `avatar_updated_at` moves on every write so the served image has a stable
+// ETag: same timestamp means same bytes, and the value is available without
+// reading the blob to hash it.
+func (q *Queries) SetUserAvatar(ctx context.Context, arg SetUserAvatarParams) (User, error) {
+	row := q.db.QueryRow(ctx, setUserAvatar, arg.ID, arg.Avatar)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Role,
+		&i.Password,
+		&i.Username,
+		&i.IsBlocked,
+		&i.Email,
+		&i.CreatedAt,
+		&i.Bio,
+		&i.Avatar,
+		&i.AvatarUpdatedAt,
+	)
+	return i, err
+}
+
+const setUserBlocked = `-- name: SetUserBlocked :one
+UPDATE users
+SET is_blocked = $2
+WHERE id = $1
+RETURNING id, role, password, username, is_blocked, email, created_at, bio, avatar, avatar_updated_at
+`
+
+type SetUserBlockedParams struct {
+	ID        uuid.UUID `json:"id"`
+	IsBlocked bool      `json:"is_blocked"`
+}
+
+func (q *Queries) SetUserBlocked(ctx context.Context, arg SetUserBlockedParams) (User, error) {
+	row := q.db.QueryRow(ctx, setUserBlocked, arg.ID, arg.IsBlocked)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Role,
+		&i.Password,
+		&i.Username,
+		&i.IsBlocked,
+		&i.Email,
+		&i.CreatedAt,
+		&i.Bio,
+		&i.Avatar,
+		&i.AvatarUpdatedAt,
+	)
+	return i, err
+}
+
+const updateUserProfile = `-- name: UpdateUserProfile :one
+UPDATE users
+SET
+  username = $2,
+  email    = $3,
+  bio      = $4
+WHERE id = $1
+RETURNING id, role, password, username, is_blocked, email, created_at, bio, avatar, avatar_updated_at
+`
+
+type UpdateUserProfileParams struct {
+	ID       uuid.UUID `json:"id"`
+	Username string    `json:"username"`
+	Email    *string   `json:"email"`
+	Bio      *string   `json:"bio"`
+}
+
+// Replaces the whole editable profile in one statement rather than patching
+// field by field.
+//
+// The form submits every field at once, so a partial update would mean the
+// service has to work out which fields the client actually touched -- and a
+// client that omits a field because it was unchanged is indistinguishable from
+// one that means to clear it. Treating the payload as the complete desired
+// state removes that ambiguity: `null` here means "no email" or "no bio", which
+// is exactly what clearing the field in the form means.
+//
+// `email` and `bio` are nullable columns. Empty strings are normalised to NULL
+// by the service before they get here, so a field the user blanked does not
+// become an empty string that reads as set.
+//
+// A conflict on `users_username_key` or on the partial unique index
+// `users_email_key` surfaces as a unique violation, which the service maps to
+// AlreadyExists. The index is on `lower(email)`, so uniqueness is
+// case-insensitive -- `Sam@example.com` and `sam@example.com` are one address.
+func (q *Queries) UpdateUserProfile(ctx context.Context, arg UpdateUserProfileParams) (User, error) {
+	row := q.db.QueryRow(ctx, updateUserProfile,
+		arg.ID,
+		arg.Username,
+		arg.Email,
+		arg.Bio,
+	)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Role,
+		&i.Password,
+		&i.Username,
+		&i.IsBlocked,
+		&i.Email,
+		&i.CreatedAt,
+		&i.Bio,
+		&i.Avatar,
+		&i.AvatarUpdatedAt,
 	)
 	return i, err
 }

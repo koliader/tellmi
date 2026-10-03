@@ -11,7 +11,7 @@ type Service struct {
 	tokenMaker           token.Maker
 	accessTokenDuration  time.Duration
 	refreshTokenDuration time.Duration
-	store               db.Store
+	store                db.Store
 }
 
 func NewService(tokenMaker token.Maker, accessDuration, refreshDuration time.Duration, store db.Store) (*Service, error) {

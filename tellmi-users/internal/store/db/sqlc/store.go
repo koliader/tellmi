@@ -14,13 +14,20 @@ type Store interface {
 	CreateUser(ctx context.Context, arg CreateUserParams) (User, error)
 	GetUserById(ctx context.Context, id uuid.UUID) (User, error)
 	GetUserByUsername(ctx context.Context, username string) (User, error)
+	GetUserByEmail(ctx context.Context, email string) (User, error)
 	ListUsers(ctx context.Context) ([]User, error)
-	UpdateUser(ctx context.Context, arg UpdateUserParams) (User, error)
+	UpdateUserProfile(ctx context.Context, arg UpdateUserProfileParams) (User, error)
+	GetUserAvatar(ctx context.Context, id uuid.UUID) (GetUserAvatarRow, error)
+	SetUserAvatar(ctx context.Context, arg SetUserAvatarParams) (User, error)
+	RemoveUserAvatar(ctx context.Context, id uuid.UUID) (User, error)
+	SetUserBlocked(ctx context.Context, arg SetUserBlockedParams) (User, error)
+	IsUserBlocked(ctx context.Context, id uuid.UUID) (bool, error)
 	UpdatePassword(ctx context.Context, id uuid.UUID, password string) error
 	CreateRefreshToken(ctx context.Context, arg CreateRefreshTokenParams) (RefreshToken, error)
 	GetRefreshToken(ctx context.Context, token string) (RefreshToken, error)
 	DeleteRefreshToken(ctx context.Context, token string) error
 	DeleteRefreshTokensByUsername(ctx context.Context, username string) error
+	DeleteRefreshTokensByUserId(ctx context.Context, id uuid.UUID) (int64, error)
 
 	InsertOutboxEvent(ctx context.Context, arg InsertOutboxEventParams) (OutboxEvent, error)
 	GetOutboxEventById(ctx context.Context, id uuid.UUID) (OutboxEvent, error)

@@ -6,12 +6,33 @@ import (
 )
 
 func ConvertUser(user db.User) *pb.User {
-	return &pb.User{
+	converted := &pb.User{
 		Id:        user.ID.String(),
 		Username:  user.Username,
 		Role:      user.Role,
 		IsBlocked: user.IsBlocked,
+		CreatedAt: user.CreatedAt.UnixMilli(),
 	}
+
+	// email, bio and avatar are all nullable columns, so each is only set when
+	// the row actually carries a value. proto3 would render an unset string as ""
+	// regardless, but the pointers still have to be nil-checked to be read at all.
+	if user.Email != nil {
+		converted.Email = *user.Email
+	}
+	if user.Bio != nil {
+		converted.Bio = *user.Bio
+	}
+
+	// Presence is reported explicitly rather than inferred from the timestamp,
+	// because the bytes themselves never travel here -- only a client that
+	// fetches /avatars/:id needs to know there is something to fetch.
+	converted.HasAvatar = user.Avatar != nil
+	if user.AvatarUpdatedAt.Valid {
+		converted.AvatarUpdatedAt = user.AvatarUpdatedAt.Time.UnixMilli()
+	}
+
+	return converted
 }
 
 func ConvertUsers(users []db.User) []*pb.User {

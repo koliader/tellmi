@@ -8,6 +8,8 @@ package db
 import (
 	"context"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 const createRefreshToken = `-- name: CreateRefreshToken :one
@@ -34,6 +36,21 @@ DELETE FROM refresh_tokens WHERE token = $1
 func (q *Queries) DeleteRefreshToken(ctx context.Context, token string) error {
 	_, err := q.db.Exec(ctx, deleteRefreshToken, token)
 	return err
+}
+
+const deleteRefreshTokensByUserId = `-- name: DeleteRefreshTokensByUserId :execrows
+DELETE FROM refresh_tokens
+WHERE username = (SELECT username FROM users WHERE id = $1)
+`
+
+// Revokes every session of a user, used when an account is blocked so the
+// long-lived refresh tokens stop working immediately.
+func (q *Queries) DeleteRefreshTokensByUserId(ctx context.Context, id uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteRefreshTokensByUserId, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const deleteRefreshTokensByUsername = `-- name: DeleteRefreshTokensByUsername :exec
