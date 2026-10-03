@@ -15,8 +15,8 @@ import (
 	"github.com/koliader/tellmi-sdk/model"
 	"github.com/koliader/tellmi-sdk/rabbitmq"
 	"github.com/koliader/tellmi-sdk/random"
+	"github.com/alexedwards/argon2id"
 	"github.com/stretchr/testify/require"
-	"golang.org/x/crypto/bcrypt"
 )
 
 type testClients struct {
@@ -38,7 +38,7 @@ func createTestAdmin(t *testing.T) struct{ Username, Password string } {
 	username := fmt.Sprintf("admin_%d", time.Now().UnixNano())
 	password := random.RandomString(20)
 
-	hashed, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+	hashed, err := argon2id.CreateHash(password, argon2id.DefaultParams)
 	require.NoError(t, err)
 
 	pool, err := pgxpool.New(context.Background(), testCfg.DBSource)
@@ -48,7 +48,7 @@ func createTestAdmin(t *testing.T) struct{ Username, Password string } {
 	var adminID uuid.UUID
 	err = pool.QueryRow(context.Background(),
 		`INSERT INTO users (role, password, username) VALUES ($1, $2, $3) RETURNING id`,
-		"ADMIN", string(hashed), username,
+		"ADMIN", hashed, username,
 	).Scan(&adminID)
 	require.NoError(t, err)
 
@@ -59,7 +59,7 @@ func createTestAdmin(t *testing.T) struct{ Username, Password string } {
 	msg := rabbitmq.UserCreated{ID: adminID, Username: username}
 	msgBody, err := json.Marshal(msg)
 	require.NoError(t, err)
-	err = rbmClient.SendMessage(rabbitmq.UserCreatedQueue, msgBody)
+	err = rbmClient.SendMessage(context.Background(), rabbitmq.UserCreatedQueue, msgBody)
 	require.NoError(t, err)
 
 	return struct{ Username, Password string }{username, password}

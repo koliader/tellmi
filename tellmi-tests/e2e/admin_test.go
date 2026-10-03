@@ -69,10 +69,10 @@ func TestAdminCreatePostFlow(t *testing.T) {
 	require.NotEmpty(t, res)
 	require.Equal(t, res.Id, post_res.GetCategoryId())
 
-	posts, code, err := clients.posts.ListPosts(context.Background())
+	posts, code, err := clients.posts.ListPosts(context.Background(), model.ListPostsReq{Limit: random.RandomInt(3, 5), Offset: 0})
 	require.NoError(t, err)
 	require.Nil(t, code)
-	require.NotEmpty(t, posts)
+	require.NotEmpty(t, posts.GetPosts())
 
 	found := false
 	for _, post := range posts.GetPosts() {

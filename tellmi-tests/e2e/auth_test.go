@@ -44,7 +44,7 @@ func TestRegisterLoginCreatePostsFlow(t *testing.T) {
 	require.NotEmpty(t, created.GetTitle())
 	require.NotEmpty(t, created.GetDescription())
 
-	posts, code, err := clients.posts.ListPosts(context.Background())
+	posts, code, err := clients.posts.ListPosts(context.Background(), model.ListPostsReq{Limit: random.RandomInt(3, 5), Offset: 0})
 	require.NoError(t, err)
 	require.Nil(t, code)
 
