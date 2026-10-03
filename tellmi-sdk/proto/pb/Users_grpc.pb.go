@@ -19,13 +19,18 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	Users_Register_FullMethodName    = "/pb.Users/Register"
-	Users_Login_FullMethodName       = "/pb.Users/Login"
-	Users_Refresh_FullMethodName     = "/pb.Users/Refresh"
-	Users_GetUserById_FullMethodName = "/pb.Users/GetUserById"
-	Users_GetMe_FullMethodName       = "/pb.Users/GetMe"
-	Users_ListUsers_FullMethodName   = "/pb.Users/ListUsers"
-	Users_UpdateUser_FullMethodName  = "/pb.Users/UpdateUser"
+	Users_Register_FullMethodName         = "/pb.Users/Register"
+	Users_Login_FullMethodName            = "/pb.Users/Login"
+	Users_Refresh_FullMethodName          = "/pb.Users/Refresh"
+	Users_GetUserById_FullMethodName      = "/pb.Users/GetUserById"
+	Users_GetPublicProfile_FullMethodName = "/pb.Users/GetPublicProfile"
+	Users_GetMe_FullMethodName            = "/pb.Users/GetMe"
+	Users_ListUsers_FullMethodName        = "/pb.Users/ListUsers"
+	Users_UpdateUser_FullMethodName       = "/pb.Users/UpdateUser"
+	Users_SetUserAvatar_FullMethodName    = "/pb.Users/SetUserAvatar"
+	Users_RemoveUserAvatar_FullMethodName = "/pb.Users/RemoveUserAvatar"
+	Users_GetUserAvatar_FullMethodName    = "/pb.Users/GetUserAvatar"
+	Users_SetUserBlocked_FullMethodName   = "/pb.Users/SetUserBlocked"
 )
 
 // UsersClient is the client API for Users service.
@@ -36,9 +41,32 @@ type UsersClient interface {
 	Login(ctx context.Context, in *LoginReq, opts ...grpc.CallOption) (*AuthRes, error)
 	Refresh(ctx context.Context, in *RefreshReq, opts ...grpc.CallOption) (*RefreshRes, error)
 	GetUserById(ctx context.Context, in *IdReq, opts ...grpc.CallOption) (*UserRes, error)
+	// Public profile lookup, for viewing someone else's page.
+	//
+	// A separate rpc rather than a flag on GetUserById, because the safe subset of
+	// a member is not a subset of the same message: it omits email entirely. A
+	// filter on the existing response would leave the field one refactor away from
+	// being sent to anyone, and the response type would still advertise an address
+	// that is never there. Declaring a message with only the public fields makes
+	// the omission structural instead of a rule to remember.
+	GetPublicProfile(ctx context.Context, in *IdReq, opts ...grpc.CallOption) (*PublicProfileRes, error)
 	GetMe(ctx context.Context, in *Empty, opts ...grpc.CallOption) (*UserRes, error)
 	ListUsers(ctx context.Context, in *Empty, opts ...grpc.CallOption) (*ListUserRes, error)
 	UpdateUser(ctx context.Context, in *UpdateUserReq, opts ...grpc.CallOption) (*UserRes, error)
+	// Replaces the stored avatar with the given bytes. The service sniffs the
+	// content type from the bytes themselves rather than trusting a declared one,
+	// and rejects anything that is not a recognised image.
+	SetUserAvatar(ctx context.Context, in *SetUserAvatarReq, opts ...grpc.CallOption) (*UserRes, error)
+	RemoveUserAvatar(ctx context.Context, in *Empty, opts ...grpc.CallOption) (*UserRes, error)
+	// Reads avatar bytes. Deliberately unauthenticated: avatars appear next to
+	// posts and comments written by other members, so requiring a token would
+	// mean the common case of viewing someone else's profile could not render
+	// their picture. Returns an empty payload when the member has no avatar,
+	// which is distinct from NotFound for a member who does not exist.
+	GetUserAvatar(ctx context.Context, in *IdReq, opts ...grpc.CallOption) (*AvatarRes, error)
+	// Blocks or unblocks an account. Administrators only. Blocking also revokes
+	// the account's refresh tokens so existing sessions cannot be renewed.
+	SetUserBlocked(ctx context.Context, in *SetUserBlockedReq, opts ...grpc.CallOption) (*UserRes, error)
 }
 
 type usersClient struct {
@@ -89,6 +117,16 @@ func (c *usersClient) GetUserById(ctx context.Context, in *IdReq, opts ...grpc.C
 	return out, nil
 }
 
+func (c *usersClient) GetPublicProfile(ctx context.Context, in *IdReq, opts ...grpc.CallOption) (*PublicProfileRes, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PublicProfileRes)
+	err := c.cc.Invoke(ctx, Users_GetPublicProfile_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *usersClient) GetMe(ctx context.Context, in *Empty, opts ...grpc.CallOption) (*UserRes, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(UserRes)
@@ -119,6 +157,46 @@ func (c *usersClient) UpdateUser(ctx context.Context, in *UpdateUserReq, opts ..
 	return out, nil
 }
 
+func (c *usersClient) SetUserAvatar(ctx context.Context, in *SetUserAvatarReq, opts ...grpc.CallOption) (*UserRes, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UserRes)
+	err := c.cc.Invoke(ctx, Users_SetUserAvatar_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *usersClient) RemoveUserAvatar(ctx context.Context, in *Empty, opts ...grpc.CallOption) (*UserRes, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UserRes)
+	err := c.cc.Invoke(ctx, Users_RemoveUserAvatar_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *usersClient) GetUserAvatar(ctx context.Context, in *IdReq, opts ...grpc.CallOption) (*AvatarRes, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AvatarRes)
+	err := c.cc.Invoke(ctx, Users_GetUserAvatar_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *usersClient) SetUserBlocked(ctx context.Context, in *SetUserBlockedReq, opts ...grpc.CallOption) (*UserRes, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UserRes)
+	err := c.cc.Invoke(ctx, Users_SetUserBlocked_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // UsersServer is the server API for Users service.
 // All implementations must embed UnimplementedUsersServer
 // for forward compatibility.
@@ -127,9 +205,32 @@ type UsersServer interface {
 	Login(context.Context, *LoginReq) (*AuthRes, error)
 	Refresh(context.Context, *RefreshReq) (*RefreshRes, error)
 	GetUserById(context.Context, *IdReq) (*UserRes, error)
+	// Public profile lookup, for viewing someone else's page.
+	//
+	// A separate rpc rather than a flag on GetUserById, because the safe subset of
+	// a member is not a subset of the same message: it omits email entirely. A
+	// filter on the existing response would leave the field one refactor away from
+	// being sent to anyone, and the response type would still advertise an address
+	// that is never there. Declaring a message with only the public fields makes
+	// the omission structural instead of a rule to remember.
+	GetPublicProfile(context.Context, *IdReq) (*PublicProfileRes, error)
 	GetMe(context.Context, *Empty) (*UserRes, error)
 	ListUsers(context.Context, *Empty) (*ListUserRes, error)
 	UpdateUser(context.Context, *UpdateUserReq) (*UserRes, error)
+	// Replaces the stored avatar with the given bytes. The service sniffs the
+	// content type from the bytes themselves rather than trusting a declared one,
+	// and rejects anything that is not a recognised image.
+	SetUserAvatar(context.Context, *SetUserAvatarReq) (*UserRes, error)
+	RemoveUserAvatar(context.Context, *Empty) (*UserRes, error)
+	// Reads avatar bytes. Deliberately unauthenticated: avatars appear next to
+	// posts and comments written by other members, so requiring a token would
+	// mean the common case of viewing someone else's profile could not render
+	// their picture. Returns an empty payload when the member has no avatar,
+	// which is distinct from NotFound for a member who does not exist.
+	GetUserAvatar(context.Context, *IdReq) (*AvatarRes, error)
+	// Blocks or unblocks an account. Administrators only. Blocking also revokes
+	// the account's refresh tokens so existing sessions cannot be renewed.
+	SetUserBlocked(context.Context, *SetUserBlockedReq) (*UserRes, error)
 	mustEmbedUnimplementedUsersServer()
 }
 
@@ -152,6 +253,9 @@ func (UnimplementedUsersServer) Refresh(context.Context, *RefreshReq) (*RefreshR
 func (UnimplementedUsersServer) GetUserById(context.Context, *IdReq) (*UserRes, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method GetUserById not implemented")
 }
+func (UnimplementedUsersServer) GetPublicProfile(context.Context, *IdReq) (*PublicProfileRes, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetPublicProfile not implemented")
+}
 func (UnimplementedUsersServer) GetMe(context.Context, *Empty) (*UserRes, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method GetMe not implemented")
 }
@@ -160,6 +264,18 @@ func (UnimplementedUsersServer) ListUsers(context.Context, *Empty) (*ListUserRes
 }
 func (UnimplementedUsersServer) UpdateUser(context.Context, *UpdateUserReq) (*UserRes, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method UpdateUser not implemented")
+}
+func (UnimplementedUsersServer) SetUserAvatar(context.Context, *SetUserAvatarReq) (*UserRes, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method SetUserAvatar not implemented")
+}
+func (UnimplementedUsersServer) RemoveUserAvatar(context.Context, *Empty) (*UserRes, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method RemoveUserAvatar not implemented")
+}
+func (UnimplementedUsersServer) GetUserAvatar(context.Context, *IdReq) (*AvatarRes, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetUserAvatar not implemented")
+}
+func (UnimplementedUsersServer) SetUserBlocked(context.Context, *SetUserBlockedReq) (*UserRes, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method SetUserBlocked not implemented")
 }
 func (UnimplementedUsersServer) mustEmbedUnimplementedUsersServer() {}
 func (UnimplementedUsersServer) testEmbeddedByValue()               {}
@@ -254,6 +370,24 @@ func _Users_GetUserById_Handler(srv interface{}, ctx context.Context, dec func(i
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Users_GetPublicProfile_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(IdReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(UsersServer).GetPublicProfile(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Users_GetPublicProfile_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(UsersServer).GetPublicProfile(ctx, req.(*IdReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _Users_GetMe_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(Empty)
 	if err := dec(in); err != nil {
@@ -308,6 +442,78 @@ func _Users_UpdateUser_Handler(srv interface{}, ctx context.Context, dec func(in
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Users_SetUserAvatar_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SetUserAvatarReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(UsersServer).SetUserAvatar(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Users_SetUserAvatar_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(UsersServer).SetUserAvatar(ctx, req.(*SetUserAvatarReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Users_RemoveUserAvatar_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(Empty)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(UsersServer).RemoveUserAvatar(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Users_RemoveUserAvatar_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(UsersServer).RemoveUserAvatar(ctx, req.(*Empty))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Users_GetUserAvatar_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(IdReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(UsersServer).GetUserAvatar(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Users_GetUserAvatar_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(UsersServer).GetUserAvatar(ctx, req.(*IdReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Users_SetUserBlocked_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SetUserBlockedReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(UsersServer).SetUserBlocked(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Users_SetUserBlocked_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(UsersServer).SetUserBlocked(ctx, req.(*SetUserBlockedReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // Users_ServiceDesc is the grpc.ServiceDesc for Users service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -332,6 +538,10 @@ var Users_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _Users_GetUserById_Handler,
 		},
 		{
+			MethodName: "GetPublicProfile",
+			Handler:    _Users_GetPublicProfile_Handler,
+		},
+		{
 			MethodName: "GetMe",
 			Handler:    _Users_GetMe_Handler,
 		},
@@ -342,6 +552,22 @@ var Users_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "UpdateUser",
 			Handler:    _Users_UpdateUser_Handler,
+		},
+		{
+			MethodName: "SetUserAvatar",
+			Handler:    _Users_SetUserAvatar_Handler,
+		},
+		{
+			MethodName: "RemoveUserAvatar",
+			Handler:    _Users_RemoveUserAvatar_Handler,
+		},
+		{
+			MethodName: "GetUserAvatar",
+			Handler:    _Users_GetUserAvatar_Handler,
+		},
+		{
+			MethodName: "SetUserBlocked",
+			Handler:    _Users_SetUserBlocked_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

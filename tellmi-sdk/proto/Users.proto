@@ -11,14 +11,38 @@ service Users {
   rpc Login(LoginReq) returns (AuthRes) {}
   rpc Refresh(RefreshReq) returns (RefreshRes) {}
   rpc GetUserById(IdReq) returns (UserRes) {} 
+  // Public profile lookup, for viewing someone else's page.
+  //
+  // A separate rpc rather than a flag on GetUserById, because the safe subset of
+  // a member is not a subset of the same message: it omits email entirely. A
+  // filter on the existing response would leave the field one refactor away from
+  // being sent to anyone, and the response type would still advertise an address
+  // that is never there. Declaring a message with only the public fields makes
+  // the omission structural instead of a rule to remember.
+  rpc GetPublicProfile(IdReq) returns (PublicProfileRes) {}
   rpc GetMe(Empty) returns (UserRes) {}
   rpc ListUsers(Empty) returns (ListUserRes) {}
   rpc UpdateUser(UpdateUserReq) returns (UserRes) {}
+  // Replaces the stored avatar with the given bytes. The service sniffs the
+  // content type from the bytes themselves rather than trusting a declared one,
+  // and rejects anything that is not a recognised image.
+  rpc SetUserAvatar(SetUserAvatarReq) returns (UserRes) {}
+  rpc RemoveUserAvatar(Empty) returns (UserRes) {}
+  // Reads avatar bytes. Deliberately unauthenticated: avatars appear next to
+  // posts and comments written by other members, so requiring a token would
+  // mean the common case of viewing someone else's profile could not render
+  // their picture. Returns an empty payload when the member has no avatar,
+  // which is distinct from NotFound for a member who does not exist.
+  rpc GetUserAvatar(IdReq) returns (AvatarRes) {}
+  // Blocks or unblocks an account. Administrators only. Blocking also revokes
+  // the account's refresh tokens so existing sessions cannot be renewed.
+  rpc SetUserBlocked(SetUserBlockedReq) returns (UserRes) {}
 }
 
 message RegisterReq {
   string username = 1;
   string password = 2;
+  string email = 3;
 }
 
 message LoginReq {
@@ -48,10 +72,51 @@ message UserRes {
   User user = 1;
 }
 
+// What anyone may see about a member. Deliberately does not include email,
+// isBlocked or role: an address is not public, and whether an account is blocked
+// is moderation state that has no business on a page anyone can read.
+message PublicProfile {
+  string id = 1;
+  string username = 2;
+  // Free text the member chose to publish. Empty when unset.
+  string bio = 3;
+  // Join date as Unix epoch milliseconds, so a profile can say how long the
+  // member has been here without shipping a format library.
+  int64 createdAt = 4;
+  bool hasAvatar = 5;
+  int64 avatarUpdatedAt = 6;
+}
+
+message PublicProfileRes {
+  PublicProfile profile = 1;
+}
+
 message ListUserRes {
   repeated User users = 1;
 }
 
+// The complete desired profile, not a patch.
+//
+// Every field is sent on every request, so an absent field is not a request to
+// leave it alone -- it is a request to clear it. That is what lets one form
+// express both "change one thing" and "remove my email" without the service
+// having to guess which the client meant.
 message UpdateUserReq {
   string username = 1;
+  string email = 2;
+  string bio = 3;
+}
+
+message SetUserAvatarReq {
+  bytes data = 1;
+}
+
+message AvatarRes {
+  bytes data = 1;
+  int64 updatedAt = 2;
+}
+
+message SetUserBlockedReq {
+  string id = 1;
+  bool isBlocked = 2;
 }

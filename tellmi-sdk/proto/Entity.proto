@@ -9,6 +9,29 @@ message User {
   string username = 2;
   string role = 3;
   bool isBlocked = 4;
+  // Registration only started collecting an address later, so this is empty
+  // for accounts created before it was added.
+  string email = 5;
+  // Join date as Unix epoch milliseconds. Omitted when unset.
+  int64 createdAt = 6;
+  // Free text the member wrote about themselves. Empty when unset.
+  //
+  // Only the users service populates this. A `PostRow` embeds a `User`, and the
+  // posts service keeps a denormalised projection of users with no bio column,
+  // so a post's author always arrives with an empty bio. That is deliberate:
+  // nothing that renders a post row displays a bio today, and replicating it
+  // would put the field in the hot path of every feed query for no reader.
+  string bio = 7;
+  // Whether an avatar is set, rather than inferring it from `avatarUpdatedAt`.
+  //
+  // A zero timestamp is the proto3 default, so a client could not otherwise
+  // tell "no avatar" from "avatar set at the epoch" -- and the former is the
+  // state of every account that never uploaded one. Spelled out, a client never
+  // has to invent that distinction.
+  bool hasAvatar = 8;
+  // When the avatar was last replaced, as Unix epoch milliseconds. Appended to
+  // the avatar URL to bust caches; 0 when there is no avatar.
+  int64 avatarUpdatedAt = 9;
 }
 
 message Post {
@@ -25,6 +48,11 @@ message PostRow {
   string description = 3;
   User user = 4;
   Category category = 5;
+  // Creation time as Unix epoch milliseconds, so clients can render a
+  // relative time ("2 hours ago") without a date library on the wire.
+  int64 createdAt = 6;
+  // Total number of comments on this post, counted in the same query.
+  int64 commentsCount = 7;
 }
 
 message Comment {
@@ -32,6 +60,14 @@ message Comment {
   string comment = 2;
   int64 postId = 3;
   string userId = 4;
+  // Creation time as Unix epoch milliseconds.
+  int64 createdAt = 5;
+  // When the text was last changed, as Unix epoch milliseconds.
+  //
+  // Zero when the comment has never been edited, which is the common case -- so a
+  // client shows an "edited" marker on a non-zero value rather than on a
+  // separately carried flag that could disagree with this.
+  int64 updatedAt = 6;
 }
 
 message CommentRow {
@@ -40,11 +76,25 @@ message CommentRow {
   int64 postId = 3;
   User user = 4;
   PostRow post = 5;
+  // Creation time as Unix epoch milliseconds.
+  int64 createdAt = 6;
+  // When the text was last changed, as Unix epoch milliseconds. Zero when the
+  // comment has never been edited, so the client can show an "edited" marker
+  // without a second field that could disagree with this one.
+  int64 updatedAt = 7;
 }
 
 message Category {
   int64 id = 1;
   string name = 2;
+  string color = 3;
+  // Whether this is the reserved category that deleted posts fall into.
+  //
+  // False for every ordinary category, including ones a member may have named
+  // something else. Clients use it to keep the fallback out of the pickers: it is
+  // a bucket the system files things in, not a topic anybody chose, so offering
+  // it for writing into would invite posts nobody meant to put there.
+  bool isFallback = 4;
 }
 
 message Empty {}

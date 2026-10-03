@@ -29,12 +29,19 @@ func (c *Client) CreatePost(ctx context.Context, req model.CreatePostReq, header
 	return res, nil, nil
 }
 
-func (c *Client) ListPosts(ctx context.Context, req model.PaginationReq) (*pb.ListPostsRes, *codes.Code, error) {
+func (c *Client) ListPosts(ctx context.Context, req model.ListPostsReq) (*pb.ListPostsRes, *codes.Code, error) {
 	if err := c.Connect(&ctx); err != nil {
 		return nil, nil, err
 	}
 
-	res, err := postsGrpcServiceClient.ListPosts(ctx, &pb.PaginationReq{Limit: int32(req.Limit), Offset: int32(req.Offset)})
+	res, err := postsGrpcServiceClient.ListPosts(ctx, &pb.ListPostsReq{
+		Limit:      int32(req.Limit),
+		Offset:     int32(req.Offset),
+		Search:     req.Search,
+		CategoryId: req.CategoryID,
+		Sort:       req.Sort,
+		UserId:     req.UserID,
+	})
 	if err != nil {
 		return nil, errgrpc.GetErrorCode(err), errgrpc.ErrorResponse(err)
 	}
@@ -79,6 +86,25 @@ func (c *Client) EditPost(ctx context.Context, req model.EditPostReq, headers mo
 	return res, nil, nil
 }
 
+func (c *Client) RestorePost(ctx context.Context, req *model.IDReq, headers model.AuthHeaders) (*pb.Success, *codes.Code, error) {
+	authCtx := middleware.CreateAuthMetadata(ctx, headers.Token)
+	if err := c.Connect(&ctx); err != nil {
+		return nil, nil, err
+	}
+
+	id, err := strconv.ParseInt(req.ID, 10, 64)
+	if err != nil {
+		return nil, nil, errgrpc.ErrorResponse(err)
+	}
+
+	res, err := postsGrpcServiceClient.RestorePost(authCtx, &pb.GetByIDReq{Id: id})
+	if err != nil {
+		return nil, errgrpc.GetErrorCode(err), errgrpc.ErrorResponse(err)
+	}
+
+	return res, nil, nil
+}
+
 func (c *Client) DeletePost(ctx context.Context, req *model.IDReq, headers model.AuthHeaders) (*pb.Success, *codes.Code, error) {
 	authCtx := middleware.CreateAuthMetadata(ctx, headers.Token)
 	if err := c.Connect(&ctx); err != nil {
@@ -106,7 +132,7 @@ func (c *Client) CreateCategory(ctx context.Context, req model.CreateCategoryReq
 		return nil, nil, err
 	}
 
-	res, err := postsGrpcServiceClient.CreateCategory(authCtx, &pb.CreateCategoryReq{Name: req.Name})
+	res, err := postsGrpcServiceClient.CreateCategory(authCtx, &pb.CreateCategoryReq{Name: req.Name, Color: req.Color})
 	if err != nil {
 		return nil, errgrpc.GetErrorCode(err), errgrpc.ErrorResponse(err)
 	}
@@ -134,8 +160,9 @@ func (c *Client) EditCategory(ctx context.Context, req model.EditCategoryReq, he
 	}
 
 	res, err := postsGrpcServiceClient.EditCategory(authCtx, &pb.EditCategoryReq{
-		Id:   req.ID,
-		Name: req.Name,
+		Id:    req.ID,
+		Name:  req.Name,
+		Color: req.Color,
 	})
 	if err != nil {
 		return nil, errgrpc.GetErrorCode(err), errgrpc.ErrorResponse(err)
@@ -174,6 +201,25 @@ func (c *Client) CreateComment(ctx context.Context, req model.CreateCommentReq, 
 	res, err := postsGrpcServiceClient.CreateComment(authCtx, &pb.CreateCommentReq{
 		Comment: req.Comment,
 		PostId:  req.PostID,
+	})
+	if err != nil {
+		return nil, errgrpc.GetErrorCode(err), errgrpc.ErrorResponse(err)
+	}
+
+	return res, nil, nil
+}
+
+// ListCommentsByUser takes no auth headers: a profile is public, so this is
+// readable while signed out, the same as GetPostByID.
+func (c *Client) ListCommentsByUser(ctx context.Context, req model.ListCommentsByUserReq) (*pb.ListCommentsByUserRes, *codes.Code, error) {
+	if err := c.Connect(&ctx); err != nil {
+		return nil, nil, err
+	}
+
+	res, err := postsGrpcServiceClient.ListCommentsByUser(ctx, &pb.ListCommentsByUserReq{
+		UserId: req.UserID,
+		Limit:  int32(req.Limit),
+		Offset: int32(req.Offset),
 	})
 	if err != nil {
 		return nil, errgrpc.GetErrorCode(err), errgrpc.ErrorResponse(err)
