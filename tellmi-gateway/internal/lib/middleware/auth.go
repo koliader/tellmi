@@ -49,12 +49,15 @@ func authHandleFunc(ctx *gin.Context, tokenMaker token.Maker) (*token.Payload, *
 
 func (m *Middleware) AuthMiddleware() gin.HandlerFunc {
 	return func(ctx *gin.Context) {
-		_, token, err := authHandleFunc(ctx, m.tokenMaker)
+		payload, accessToken, err := authHandleFunc(ctx, m.tokenMaker)
 		if err != nil {
 			ctx.AbortWithStatusJSON(http.StatusUnauthorized, api_error.ErrorResponse(err))
 			return
 		}
-		ctx.Set(AuthorizationPayloadKey, token)
+		if m.blockIfNeeded(ctx, payload, *accessToken) {
+			return
+		}
+		ctx.Set(AuthorizationPayloadKey, accessToken)
 		ctx.Next()
 	}
 }

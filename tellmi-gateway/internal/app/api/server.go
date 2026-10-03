@@ -11,6 +11,7 @@ import (
 
 	"github.com/koliader/tellmi-gateway/internal/config"
 	"github.com/koliader/tellmi-gateway/internal/lib/middleware"
+	"github.com/koliader/tellmi-gateway/internal/lib/validator"
 	posts_client "github.com/koliader/tellmi-sdk/clients/posts"
 	users_client "github.com/koliader/tellmi-sdk/clients/users"
 	"github.com/koliader/tellmi-sdk/token"
@@ -18,15 +19,27 @@ import (
 
 var timeout = time.Second * 60
 
+// blockedCheckTimeout bounds the blocked-state lookup that runs on every
+// authenticated request, so a slow users service cannot stall the gateway.
+var blockedCheckTimeout = time.Second * 2
+
 type Server struct {
 	router      *gin.Engine
 	config      config.Config
 	usersClient users_client.Client
 	postsClient posts_client.Client
-	tokenMaker  token.Maker
+	// usersClientRef is the same client as usersClient, kept as a pointer for
+	// the components that need to construct a client (the blocked resolver).
+	usersClientRef *users_client.Client
+	tokenMaker     token.Maker
+	middleware     *middleware.Middleware
 }
 
 func NewServer(config config.Config) (*Server, error) {
+	if err := validator.RegisterCustomValidators(); err != nil {
+		return nil, fmt.Errorf("error to register custom validators: %v", err)
+	}
+
 	usersClient := users_client.NewClient(config.UsersServiceAddress)
 	postsClient := posts_client.NewClient(config.PostsServiceAddress)
 
@@ -36,10 +49,11 @@ func NewServer(config config.Config) (*Server, error) {
 	}
 
 	server := Server{
-		config:      config,
-		usersClient: *usersClient,
-		postsClient: *postsClient,
-		tokenMaker:  tokenMaker,
+		config:         config,
+		usersClient:    *usersClient,
+		postsClient:    *postsClient,
+		usersClientRef: usersClient,
+		tokenMaker:     tokenMaker,
 	}
 	server.setupRouter()
 	return &server, nil
@@ -64,7 +78,8 @@ func (s *Server) setupRouter() {
 
 	router.Use(c, otelgin.Middleware("tellmi-gateway"), requestLogger())
 
-	m := middleware.NewMiddleware(s.tokenMaker)
+	m := middleware.NewMiddleware(s.tokenMaker, newBlockedResolver(s.usersClientRef))
+	s.middleware = m
 	authRoutes := router.Group("/").Use(m.AuthMiddleware())
 	adminRoutes := router.Group("/").Use(m.AdminMiddleware())
 
@@ -75,9 +90,22 @@ func (s *Server) setupRouter() {
 
 	// users
 	router.GET("/users/:id", s.getUserById)
+	// Public profile lookup. A separate path rather than a query flag on
+	// /users/:id, because that route is admin-only and gin's router would match
+	// it first -- the flag would have to be checked before the auth middleware
+	// could tell the two apart.
+	router.GET("/profiles/:id", s.getPublicProfile)
 	authRoutes.GET("/me", s.GetMe)
 	adminRoutes.GET("/users", s.listUsers)
+	adminRoutes.PATCH("/users/:id/:action", s.setUserBlocked)
 	authRoutes.PUT("/users", s.updateUser)
+	// Avatar upload takes a raw image body, so it is not a JSON endpoint and the
+	// Content-Type is whatever the client actually sends.
+	authRoutes.PUT("/users/avatar", s.setUserAvatar)
+	authRoutes.DELETE("/users/avatar", s.removeUserAvatar)
+	// Serving is deliberately outside the auth group: avatars sit beside other
+	// members' posts, so an anonymous reader has to be able to fetch one.
+	router.GET("/avatars/:id", s.getUserAvatar)
 
 	// posts
 	authRoutes.POST("/posts", s.createPost)
@@ -85,15 +113,22 @@ func (s *Server) setupRouter() {
 	router.GET("/posts/:id", s.getPostById)
 	authRoutes.PUT("/posts", s.editPost)
 	authRoutes.DELETE("/posts/:id", s.deletePost)
+	// The other end of delete, for undo. Same auth group and the same permission
+	// check as the delete it reverses.
+	authRoutes.POST("/posts/:id/restore", s.restorePost)
 
 	// categories
 	adminRoutes.POST("/categories", s.createCategory)
 	router.GET("/categories", s.listCategories)
 	adminRoutes.PUT("/categories", s.editCategory)
+	adminRoutes.DELETE("/categories/:id", s.deleteCategory)
 
 	// comments
 	authRoutes.POST("/comments", s.createComment)
 	router.GET("/comments/post/:id", s.listCommentsByPost)
+	// By author, for a profile's comments tab. Outside authRoutes because a
+	// profile is readable while signed out.
+	router.GET("/comments/user/:userId", s.listCommentsByUser)
 	authRoutes.PUT("/comments", s.editComment)
 	authRoutes.DELETE("/comments/:id", s.deleteComment)
 

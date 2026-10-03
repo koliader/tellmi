@@ -23,6 +23,9 @@ func (m *Middleware) AdminMiddleware() gin.HandlerFunc {
 			)
 			return
 		}
+		if m.blockIfNeeded(ctx, payload, *token) {
+			return
+		}
 		ctx.Set(AuthorizationPayloadKey, token)
 		ctx.Next()
 	}
