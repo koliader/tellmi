@@ -18,7 +18,10 @@ import (
 // requires a cache fill on a hot read.
 const feedDepth = 300
 
-const feedKey = "posts:feed"
+// The version suffix lets the cached shape be rotated without flushing
+// Redis: entries written by an older PostRow are missing createdAt,
+// commentsCount and category.color, so bumping this key retires them.
+const feedKey = "posts:feed:v2"
 
 type PostsCache struct {
 	redis *redisclient.Client
@@ -31,9 +34,14 @@ func NewPostsCache(redis *redisclient.Client) *PostsCache {
 }
 
 // Keys
+//
+// Both keys carry the :v2 suffix so the cached shape can be rotated without
+// flushing Redis: entries written before PostRow gained createdAt,
+// commentsCount and category.color would otherwise be served back with those
+// fields missing. Bumping the suffix retires them.
 
 func postByIDKey(id int64) string {
-	return fmt.Sprintf("posts:byid:%d", id)
+	return fmt.Sprintf("posts:byid:v2:%d", id)
 }
 
 // Feed

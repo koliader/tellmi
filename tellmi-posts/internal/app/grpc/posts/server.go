@@ -41,9 +41,9 @@ func NewServer(config config.Config, store db.Store, redis *redisclient.Client) 
 	}
 
 	postsService := posts_service.NewService(store, config, redis)
-	categoriesService := categories_service.NewServer(config, store)
-	commentsService := comments_service.NewService(store, config)
-	usersService := users_service.NewService(store, config)
+	categoriesService := categories_service.NewServer(config, store, redis)
+	commentsService := comments_service.NewService(store, config, redis)
+	usersService := users_service.NewService(store, config, posts_service.NewPostsCache(redis))
 	mw := grpcmiddleware.NewMiddleware(tokenMaker)
 
 	server := Server{

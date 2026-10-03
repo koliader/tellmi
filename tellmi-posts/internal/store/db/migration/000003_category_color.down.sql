@@ -1,2 +1,2 @@
 ALTER TABLE categories
-DROP COLUMN color NOT NULL; 
+DROP COLUMN color; 

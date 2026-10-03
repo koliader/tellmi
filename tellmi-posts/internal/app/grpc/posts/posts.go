@@ -24,7 +24,7 @@ func (s *Server) CreatePost(ctx context.Context, req *pb.CreatePostReq) (*pb.Pos
 	return convertedPost, nil
 }
 
-func (s *Server) ListPosts(ctx context.Context, req *pb.PaginationReq) (*pb.ListPostsRes, error) {
+func (s *Server) ListPosts(ctx context.Context, req *pb.ListPostsReq) (*pb.ListPostsRes, error) {
 	posts, err := s.posts_service.ListPosts(ctx, req)
 	if err != nil {
 		return nil, err
@@ -66,9 +66,20 @@ func (s *Server) DeletePost(ctx context.Context, req *pb.GetByIDReq) (*pb.Succes
 	return &pb.Success{Message: "post deleted"}, nil
 }
 
+func (s *Server) RestorePost(ctx context.Context, req *pb.GetByIDReq) (*pb.Success, error) {
+	payload, err := s.middleware.AuthorizeUser(ctx)
+	if err != nil {
+		return nil, errsvc.ErrorResponse(codes.Unauthenticated, "error to authorize user: %v", err)
+	}
+
+	if err := s.posts_service.RestorePost(ctx, req, payload); err != nil {
+		return nil, err
+	}
+	return &pb.Success{}, nil
+}
+
 // Categories
 
-// TODO access only for ADMIN
 func (s *Server) CreateCategory(ctx context.Context, req *pb.CreateCategoryReq) (*pb.Category, error) {
 	_, err := s.middleware.AuthorizeAdmin(ctx)
 	if err != nil {
@@ -130,6 +141,20 @@ func (s *Server) CreateComment(ctx context.Context, req *pb.CreateCommentReq) (*
 		return nil, err
 	}
 	return converter.ConvertComment(*comment), nil
+}
+
+// ListCommentsByUser takes no token, matching GetPostByID: a profile is public,
+// so someone reading a page while signed out can still see what its author has
+// written.
+func (s *Server) ListCommentsByUser(ctx context.Context, req *pb.ListCommentsByUserReq) (*pb.ListCommentsByUserRes, error) {
+	rows, total, err := s.comments_service.ListCommentsByUser(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	return &pb.ListCommentsByUserRes{
+		Comments:   converter.ConvertCommentRowsByUser(*rows),
+		TotalCount: total,
+	}, nil
 }
 
 func (s *Server) ListCommentsByPost(ctx context.Context, req *pb.GetByIDReq) (*pb.ListCommentsRes, error) {

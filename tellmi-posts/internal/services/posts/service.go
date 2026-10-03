@@ -15,7 +15,11 @@ type Service struct {
 }
 
 func NewService(store db.Store, config config.Config, redis *redisclient.Client) *Service {
-	usersService := users_service.NewService(store, config)
 	postsCache := NewPostsCache(redis)
+	// The users service is handed the same cache instance rather than nil: it
+	// needs it to drop cached posts when a member renames, and sharing the
+	// instance keeps the invalidation path in one place. PostsCache is stateless
+	// beyond the redis client, so this is the same object by construction.
+	usersService := users_service.NewService(store, config, postsCache)
 	return &Service{store, config, usersService, postsCache}
 }
