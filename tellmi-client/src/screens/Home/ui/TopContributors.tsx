@@ -6,6 +6,7 @@ import { UserAvatar } from "@/src/share/ui/UserAvatar";
 import { IContributor } from "../model/useHomeData";
 import { PanelStatus } from "./panelStatus";
 import PanelMessage from "./PanelMessage";
+import Link from "next/link";
 
 interface TopContributorsProps {
   contributors: IContributor[];
@@ -16,25 +17,9 @@ interface TopContributorsProps {
 
 const SHOWN = 5;
 
-/**
- * The same clock the category distribution runs on, so the two panels read as
- * one reading of the board rather than two animations that happen to be near
- * each other. Ranked order, capped, same reason: a longer ranking would
- * otherwise still be arriving after the page had settled.
- */
 const RANK_STEP_MS = 40;
 const RANK_STEP_CAP = 4;
 
-/**
- * Authors ranked by how much they have posted in the recent sample. Ranked on
- * posts first and comments as the tie-break, because posts are the scarcer
- * contribution here.
- *
- * The bar encodes posts per author against the busiest one. It is the one
- * measure this page shows in a neutral ink rather than a category colour,
- * because these rows belong to no category -- a coloured bar here would borrow
- * an identity the row does not have.
- */
 export const TopContributors: FC<TopContributorsProps> = ({
   contributors,
   status,
@@ -45,8 +30,6 @@ export const TopContributors: FC<TopContributorsProps> = ({
   const isTopSlice = totalAuthors > shown.length;
 
   return (
-    // `min-w-0` for the same reason as the panel beside it: a grid item that is
-    // `auto` sized would otherwise be widened by its longest unbreakable text.
     <section aria-labelledby="contributors-title" className="min-w-0 space-y-3">
       <div className="flex items-baseline justify-between gap-3">
         <h2
@@ -88,50 +71,53 @@ export const TopContributors: FC<TopContributorsProps> = ({
       ) : (
         <ul className="overflow-hidden rounded-xl border bg-card">
           {shown.map((contributor, index) => {
-            const share = busiest > 0 ? Math.max(contributor.posts / busiest, 0.08) : 0;
+            const share =
+              busiest > 0 ? Math.max(contributor.posts / busiest, 0.08) : 0;
             const delay = `${Math.min(index, RANK_STEP_CAP) * RANK_STEP_MS}ms`;
 
             return (
-              <li
-                key={contributor.username}
-                className={`settle flex items-center gap-3 p-4 ${index > 0 ? "border-t" : ""}`}
-                style={{ "--settle-delay": delay } as CSSProperties}
-              >
-                <UserAvatar
-                id={contributor.id ?? ""}
-                username={contributor.username}
-                hasAvatar={contributor.hasAvatar}
-                avatarUpdatedAt={contributor.avatarUpdatedAt}
-                className="size-8 shrink-0"
-                fallbackClassName="bg-muted text-xs font-medium text-foreground"
-              />
+              <li key={contributor.username}>
+                <Link
+                  href={`/u/${contributor.id}`}
+                  className={`settle flex items-center gap-3 p-4 ${index > 0 ? "border-t" : ""}`}
+                  style={{ "--settle-delay": delay } as CSSProperties}
+                >
+                  <UserAvatar
+                    id={contributor.id ?? ""}
+                    username={contributor.username}
+                    hasAvatar={contributor.hasAvatar}
+                    avatarUpdatedAt={contributor.avatarUpdatedAt}
+                    className="size-8 shrink-0"
+                    fallbackClassName="bg-muted text-xs font-medium text-foreground"
+                  />
 
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium">
-                    {contributor.username}
-                  </span>
-                  <span
-                    aria-hidden
-                    className="mt-1.5 block h-1 overflow-hidden rounded-full bg-foreground/10"
-                  >
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium">
+                      {contributor.username}
+                    </span>
                     <span
-                      className="bar-grow block h-full rounded-full bg-foreground/35"
-                      style={
-                        {
-                          "--bar-delay": delay,
-                          width: `${Math.round(share * 100)}%`,
-                        } as CSSProperties
-                      }
-                    />
+                      aria-hidden
+                      className="mt-1.5 block h-1 overflow-hidden rounded-full bg-foreground/10"
+                    >
+                      <span
+                        className="bar-grow block h-full rounded-full bg-foreground/35"
+                        style={
+                          {
+                            "--bar-delay": delay,
+                            width: `${Math.round(share * 100)}%`,
+                          } as CSSProperties
+                        }
+                      />
+                    </span>
                   </span>
-                </span>
 
-                <span className="shrink-0 text-right text-xs text-muted-foreground">
-                  <span className="block font-medium tabular-nums text-foreground">
-                    {contributor.posts}
+                  <span className="shrink-0 text-right text-xs text-muted-foreground">
+                    <span className="block font-medium tabular-nums text-foreground">
+                      {contributor.posts}
+                    </span>
+                    {contributor.posts === 1 ? "post" : "posts"}
                   </span>
-                  {contributor.posts === 1 ? "post" : "posts"}
-                </span>
+                </Link>
               </li>
             );
           })}
