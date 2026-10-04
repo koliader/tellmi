@@ -31,6 +31,7 @@ func (s *Server) createCategory(ctx *gin.Context) {
 		ctx.JSON(api_error.ErrorCode(code), api_error.ErrorResponse(err))
 		return
 	}
+
 	ctx.JSON(http.StatusOK, res)
 }
 

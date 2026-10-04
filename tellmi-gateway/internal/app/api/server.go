@@ -90,21 +90,13 @@ func (s *Server) setupRouter() {
 
 	// users
 	router.GET("/users/:id", s.getUserById)
-	// Public profile lookup. A separate path rather than a query flag on
-	// /users/:id, because that route is admin-only and gin's router would match
-	// it first -- the flag would have to be checked before the auth middleware
-	// could tell the two apart.
 	router.GET("/profiles/:id", s.getPublicProfile)
 	authRoutes.GET("/me", s.GetMe)
 	adminRoutes.GET("/users", s.listUsers)
 	adminRoutes.PATCH("/users/:id/:action", s.setUserBlocked)
 	authRoutes.PUT("/users", s.updateUser)
-	// Avatar upload takes a raw image body, so it is not a JSON endpoint and the
-	// Content-Type is whatever the client actually sends.
 	authRoutes.PUT("/users/avatar", s.setUserAvatar)
 	authRoutes.DELETE("/users/avatar", s.removeUserAvatar)
-	// Serving is deliberately outside the auth group: avatars sit beside other
-	// members' posts, so an anonymous reader has to be able to fetch one.
 	router.GET("/avatars/:id", s.getUserAvatar)
 
 	// posts
@@ -113,8 +105,6 @@ func (s *Server) setupRouter() {
 	router.GET("/posts/:id", s.getPostById)
 	authRoutes.PUT("/posts", s.editPost)
 	authRoutes.DELETE("/posts/:id", s.deletePost)
-	// The other end of delete, for undo. Same auth group and the same permission
-	// check as the delete it reverses.
 	authRoutes.POST("/posts/:id/restore", s.restorePost)
 
 	// categories
