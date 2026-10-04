@@ -81,7 +81,7 @@ message ListCategoriesRes {
 
 message CreateCategoryReq {
   string name = 1;
-  string color = 2;
+  optional string color = 2;
 }
 
 message EditCategoryReq {

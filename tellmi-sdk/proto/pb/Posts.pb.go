@@ -386,7 +386,7 @@ func (x *ListCategoriesRes) GetCategories() []*Category {
 type CreateCategoryReq struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	Color         string                 `protobuf:"bytes,2,opt,name=color,proto3" json:"color,omitempty"`
+	Color         *string                `protobuf:"bytes,2,opt,name=color,proto3,oneof" json:"color,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -429,8 +429,8 @@ func (x *CreateCategoryReq) GetName() string {
 }
 
 func (x *CreateCategoryReq) GetColor() string {
-	if x != nil {
-		return x.Color
+	if x != nil && x.Color != nil {
+		return *x.Color
 	}
 	return ""
 }
@@ -796,10 +796,11 @@ const file_Posts_proto_rawDesc = "" +
 	"\x11ListCategoriesRes\x12,\n" +
 	"\n" +
 	"categories\x18\x01 \x03(\v2\f.pb.CategoryR\n" +
-	"categories\"=\n" +
+	"categories\"L\n" +
 	"\x11CreateCategoryReq\x12\x12\n" +
-	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
-	"\x05color\x18\x02 \x01(\tR\x05color\"K\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x19\n" +
+	"\x05color\x18\x02 \x01(\tH\x00R\x05color\x88\x01\x01B\b\n" +
+	"\x06_color\"K\n" +
 	"\x0fEditCategoryReq\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x14\n" +
@@ -923,6 +924,7 @@ func file_Posts_proto_init() {
 		return
 	}
 	file_Entity_proto_init()
+	file_Posts_proto_msgTypes[6].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
