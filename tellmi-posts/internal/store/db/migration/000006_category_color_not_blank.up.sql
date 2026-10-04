@@ -11,8 +11,3 @@ UPDATE "categories"
 
 ALTER TABLE "categories"
   ALTER COLUMN "color" SET DEFAULT '#71717a';
-
--- Rejects both empty and whitespace-only colors, which the plain NOT NULL
--- constraint allowed.
-ALTER TABLE "categories"
-  ADD CONSTRAINT "categories_color_not_blank" CHECK (btrim(color) <> '');
