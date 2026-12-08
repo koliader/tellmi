@@ -1,0 +1,119 @@
+syntax = "proto3";
+
+package pb;
+
+option go_package = "github.com/koliader/tellmi-sdk/proto/pb";
+
+import "Entity.proto";
+
+service Posts {
+  //posts
+  rpc CreatePost(CreatePostReq) returns (Post) {}
+  rpc ListPosts(ListPostsReq) returns (ListPostsRes) {}
+  rpc GetPostByID(GetByIDReq) returns (PostRow) {}
+  rpc EditPost(EditPostReq) returns (Post) {}
+  rpc DeletePost(GetByIDReq) returns (Success) {}
+  // Undoes a soft delete. Same permission as DeletePost, so whoever could remove
+  // a post can put it back.
+  rpc RestorePost(GetByIDReq) returns (Success) {}
+
+  //categories
+  rpc CreateCategory(CreateCategoryReq) returns (Category) {}
+  rpc ListCategories(Empty) returns (ListCategoriesRes) {}
+  rpc EditCategory(EditCategoryReq) returns (Success) {}
+  rpc DeleteCategory(GetByIDReq) returns (Success) {}
+
+  //comments
+  rpc CreateComment(CreateCommentReq) returns (Comment) {}
+  rpc ListCommentsByPost(GetByIDReq) returns (ListCommentsRes) {}
+  // Every comment one member has written, newest first, for the comments tab on
+  // a profile. Public like GetPostByID: a profile is public, so a reader who is
+  // not signed in can still see what someone has posted.
+  rpc ListCommentsByUser(ListCommentsByUserReq) returns (ListCommentsByUserRes) {}
+  rpc EditComment(EditCommentReq) returns (Comment) {}
+  rpc DeleteComment(GetByIDReq) returns (Success) {}
+}
+
+message CreatePostReq {
+  string title = 1;
+  string description = 2;
+  int64 categoryId = 3;
+}
+
+message ListPostsReq {
+  int32 limit = 1;
+  int32 offset = 2;
+  // Case-insensitive substring match against the post title. Empty matches all.
+  string search = 3;
+  // Restrict to a single category. Zero means all categories.
+  int64 categoryId = 4;
+  // "newest" (default) or "oldest".
+  string sort = 5;
+  // One author's posts, for a profile page. Empty means every author.
+  //
+  // Not a numeric id, unlike `categoryId`: users are keyed by uuid, and a uuid
+  // in a query string is 36 characters of noise in a URL that also carries
+  // pagination.
+  string userId = 6;
+}
+
+message ListPostsRes {
+  repeated PostRow posts = 1;
+  // Number of posts matching the filters, ignoring limit/offset, so clients
+  // can render a total count and a page count.
+  int64 totalCount = 2;
+}
+
+message GetByIDReq {
+  int64 id = 1;
+}
+
+message EditPostReq {
+  int64 id = 1;
+  string title = 2;
+  string description = 3;
+  int64 categoryId = 4;
+}
+
+message ListCategoriesRes {
+  repeated Category categories = 1;
+}
+
+message CreateCategoryReq {
+  string name = 1;
+  optional string color = 2;
+}
+
+message EditCategoryReq {
+  int64 id = 1;
+  string name = 2;
+  string color = 3;
+}
+
+message CreateCommentReq {
+  string comment = 1;
+  int64 postId = 2;
+}
+
+message EditCommentReq {
+  int64 id = 1;
+  string comment = 2;
+}
+
+message ListCommentsByUserReq {
+  // The member whose comments to list.
+  string userId = 1;
+  int32 limit = 2;
+  int32 offset = 3;
+}
+
+message ListCommentsByUserRes {
+  repeated CommentRow comments = 1;
+  // Total matching the filter, ignoring limit/offset, so the client can render
+  // a total and a page count without fetching everything.
+  int64 totalCount = 2;
+}
+
+message ListCommentsRes {
+  repeated CommentRow comments = 1;
+}
