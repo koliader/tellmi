@@ -1,0 +1,487 @@
+/*
+ * No `@import` for the typeface here on purpose. A CSS `@import` of a remote
+ * stylesheet is render-blocking and serial: the browser must finish this file,
+ * discover the import, fetch that stylesheet, and only then start on the font
+ * files -- three round trips before any text paints, plus a visitor's IP handed
+ * to a third party. `next/font` in the root layout self-hosts the same family
+ * and preloads it, and `--font-sans` feeds the `font-sans` utility below.
+ */
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Only the font stack is set here. Background and text colours come from the
+ * `--background` / `--foreground` tokens via the base layer below, so that the
+ * `.dark` overrides can take effect. Hardcoding `background: #fff` on body
+ * (as an unlayered rule) outranks the layered base styles and pinned the app
+ * to the light theme.
+ *
+ * `font-family` is deliberately absent. It used to name "Google Sans"
+ * literally, which shadowed the `font-sans` utility and so defeated the
+ * next/font family declared in the root layout -- the variable font arrived,
+ * was ignored, and the browser fell back to a local or generic face.
+ * `--font-sans`, wired to `font-sans` through `@theme inline`, is the single
+ * source now; what is left below only means anything for a variable face.
+ */
+body {
+  font-optical-sizing: auto;
+  font-weight: 400;
+  font-style: normal;
+  font-variation-settings: "GRAD" 0;
+}
+
+@theme inline {
+  --font-heading: var(--font-sans);
+  --font-sans: var(--font-sans);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+:root {
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.141 0.005 285.823);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.141 0.005 285.823);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.141 0.005 285.823);
+  --primary: oklch(0.21 0.006 285.885);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.967 0.001 286.375);
+  --secondary-foreground: oklch(0.21 0.006 285.885);
+  --muted: oklch(0.967 0.001 286.375);
+  --muted-foreground: oklch(0.552 0.016 285.938);
+  --accent: oklch(0.967 0.001 286.375);
+  --accent-foreground: oklch(0.21 0.006 285.885);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.92 0.004 286.32);
+  --input: oklch(0.92 0.004 286.32);
+  --ring: oklch(0.705 0.015 286.067);
+  --chart-1: oklch(0.871 0.006 286.286);
+  --chart-2: oklch(0.552 0.016 285.938);
+  --chart-3: oklch(0.442 0.017 285.786);
+  --chart-4: oklch(0.37 0.013 285.805);
+  --chart-5: oklch(0.274 0.006 286.033);
+  --radius: 0.625rem;
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-foreground: oklch(0.141 0.005 285.823);
+  --sidebar-primary: oklch(0.21 0.006 285.885);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.967 0.001 286.375);
+  --sidebar-accent-foreground: oklch(0.21 0.006 285.885);
+  --sidebar-border: oklch(0.92 0.004 286.32);
+  --sidebar-ring: oklch(0.705 0.015 286.067);
+
+  /*
+   * Motion.
+   *
+   * Three curves for three different jobs, rather than one curve everywhere.
+   * `--motion-decel` is a confident arrival -- a long flat tail, so nothing
+   * eases out slowly enough to look like it is still waiting for something.
+   * `--motion-press` is contact under a finger: quick in, quick out, so a
+   * button does not feel sticky after it is tapped. `--motion-exit` leaves
+   * faster than anything arrives, because content on its way out should stop
+   * competing for attention.
+   *
+   * The durations are referenced by the reduced-motion rule further down, so
+   * they live here rather than being repeated at each call site.
+   */
+  --motion-decel: cubic-bezier(0.16, 1, 0.3, 1);
+  --motion-press: cubic-bezier(0.32, 0.72, 0, 1);
+  --motion-exit: cubic-bezier(0.4, 0, 1, 1);
+  --motion-tap: 120ms;
+  --motion-state: 200ms;
+  --motion-settle: 340ms;
+  --motion-measure: 620ms;
+  /*
+   * Long on purpose, and the longest thing here. The wash is not there to be
+   * missed -- it is there to be noticed once, after an action the visitor
+   * took and got no other confirmation of -- and then to get out of the way.
+   */
+  --motion-landed: 1500ms;
+}
+
+.dark {
+  --background: oklch(0.141 0.005 285.823);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.21 0.006 285.885);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.21 0.006 285.885);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.92 0.004 286.32);
+  --primary-foreground: oklch(0.21 0.006 285.885);
+  --secondary: oklch(0.274 0.006 286.033);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.274 0.006 286.033);
+  --muted-foreground: oklch(0.705 0.015 286.067);
+  --accent: oklch(0.274 0.006 286.033);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.552 0.016 285.938);
+  --chart-1: oklch(0.871 0.006 286.286);
+  --chart-2: oklch(0.552 0.016 285.938);
+  --chart-3: oklch(0.442 0.017 285.786);
+  --chart-4: oklch(0.37 0.013 285.805);
+  --chart-5: oklch(0.274 0.006 286.033);
+  --sidebar: oklch(0.21 0.006 285.885);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.488 0.243 264.376);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.274 0.006 286.033);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.552 0.016 285.938);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+    /* Lets native widgets (scrollbars, date pickers, autofill) follow the
+       theme instead of staying light. */
+    color-scheme: light;
+  }
+  html.dark {
+    color-scheme: dark;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+}
+
+/*
+ * These live in the `utilities` layer, not `components`, because the Badge's
+ * `outline` variant sets `border-border` as a utility and a `components` rule
+ * would lose to it on layer order regardless of specificity.
+ *
+ * Category colours are user-chosen, so they can land on either extreme: `#000`
+ * disappears on the dark background and a near-white like `#dbdbdb` disappears
+ * on the light one. The raw value is passed in as `--cat-color` and clamped
+ * into a band that stays legible on the current background -- `min(l, ..)` caps
+ * it in light mode, `max(l, ..)` floors it in dark mode. Clamping rather than
+ * substituting keeps the hue, so a black category reads as neutral grey rather
+ * than as some arbitrary accent colour.
+ *
+ * The pill is mixed against `--background` instead of `transparent` so the
+ * result is opaque and can never resolve to the same value as the page.
+ */
+@layer utilities {
+  /*
+   * The clamp on its own, so a component that wants to paint directly with a
+   * category colour -- the home page's category bars -- gets the same
+   * legibility guarantee as the badge. Listed alongside `.category-badge` so
+   * there is one declaration rather than two copies to keep in step, and it
+   * paints the colour itself so callers only have to supply `--cat-color`.
+   */
+  .category-ink,
+  .category-badge {
+    --cat-ink: oklch(from var(--cat-color, currentColor) min(l, 0.5) c h);
+  }
+
+  .category-ink {
+    background-color: var(--cat-ink, var(--foreground));
+  }
+
+  .category-badge {
+    --cat-tint: 16%;
+    --cat-edge: 38%;
+    background-color: color-mix(
+      in oklab,
+      var(--cat-ink) var(--cat-tint),
+      var(--background)
+    );
+    border-color: color-mix(
+      in oklab,
+      var(--cat-ink) var(--cat-edge),
+      var(--background)
+    );
+  }
+
+  .dark .category-ink,
+  .dark .category-badge {
+    /* Lifted well clear of the 0.141 background so even a pure black category
+       produces a visible dot and a perceptible pill. */
+    --cat-ink: oklch(from var(--cat-color, currentColor) max(l, 0.72) c h);
+  }
+
+  .dark .category-badge {
+    --cat-tint: 20%;
+    --cat-edge: 48%;
+  }
+
+  /* An unparseable `--cat-color` makes `--cat-ink` invalid, so the pill falls
+     back to mixing the foreground into the background: still a readable,
+     theme-appropriate chip, and the text keeps its contrast. The dot is the
+     only thing lost -- Chrome resolves the `var()` fallback to transparent
+     here and does not recompute it on a later mutation. That is acceptable
+     because the colour always comes from the admin colour picker or the API,
+     so a malformed value is a bad-database edge case, not a normal one. */
+  .category-badge-dot {
+    background-color: var(--cat-ink, var(--foreground));
+  }
+
+  /*
+   * The one moving moment on the home page: the distribution bars grow from
+   * nothing once, as the counts land. `from` is the only keyframe given, so the
+   * element's own width -- set inline from the data -- is the destination and
+   * the animation needs no knowledge of it.
+   *
+   * The bar is the page's single entrance, not a repeated effect: it plays
+   * once per mount, and it carries meaning, because the width is the data.
+   *
+   * `--bar-delay` is what turns it from decoration into a reading. The tiles
+   * are sorted busiest first, so staggering the growth down that order lets
+   * the eye follow the distribution descending rather than seeing every bar
+   * twitch at once. The delay is capped at the call site: without a cap, a
+   * board with many categories would leave the last bars still growing long
+   * after the page had settled.
+   */
+  .bar-grow {
+    animation: bar-grow var(--motion-measure) var(--motion-decel)
+      var(--bar-delay, 0ms) both;
+  }
+
+  /*
+   * `.settle` -- the moment data lands.
+   *
+   * Panels here swap a skeleton for real content the instant a query
+   * resolves, which reads as a jump cut: the skeleton vanishes and new text
+   * is simply there. This is the handoff. The arriving block fades up over a
+   * few pixels and resolves out of a shallow blur, so the eye is given the
+   * fact that something was fetched rather than having to infer it.
+   *
+   * The animation is additive. The element's own state is its final state and
+   * only the `from` frame is hidden, so if this class never runs, or the
+   * browser drops the animation, the content is simply visible -- which is the
+   * only acceptable failure mode for a page whose panels are the product.
+   *
+   * Uses the standalone `translate` property rather than `transform` so an
+   * element that also carries a transform of its own (a hover rotate, a
+   * tab-bar offset) keeps it instead of having it overwritten.
+   *
+   * `--settle-delay` staggers a list on the same clock as its bars.
+   */
+  .settle {
+    animation: settle var(--motion-settle) var(--motion-decel)
+      var(--settle-delay, 0ms) both;
+  }
+
+  /*
+   * `.fade-swap` -- the same handoff without travel, for the elements a
+   * transform is not safe on. A table row is one: transforming it makes the
+   * browser rebuild the table's layout around a moving cell, which is both
+   * expensive and visually wrong. Opacity is the whole of the change here.
+   */
+  .fade-swap {
+    animation: fade-swap var(--motion-state) ease-out var(--settle-delay, 0ms)
+      both;
+  }
+
+  /*
+   * `.landed` -- a comment you just posted arriving.
+   *
+   * Posting clears the box and refetches the thread, and in the gap between
+   * the two there is no evidence the post went anywhere: the textarea is
+   * simply empty again. This is that evidence. An ink wash marks the row as
+   * yours and then lifts, so the row is singled out and afterwards rejoins the
+   * thread as ordinary history.
+   *
+   * It plays once, on the row the API said it created -- not on "the last
+   * row", which would mark someone else's comment as yours if two people
+   * posted at once.
+   *
+   * Linear, with the hold built into the keyframes rather than into the easing,
+   * because this is a mark and not an arrival. The page's arrival curve is so
+   * front-loaded that a background moving along it is most of the way gone
+   * within a frame of appearing, which turns the only confirmation this action
+   * gets into a blink. Held at full strength for the first third and then
+   * drained evenly, it stays readable for about a second and a half and lifts
+   * off like a highlighter rather than like a flashbulb.
+   */
+  .landed {
+    animation: ink-wash var(--motion-landed) linear both;
+  }
+}
+
+@keyframes settle {
+  from {
+    opacity: 0;
+    filter: blur(2px);
+    translate: 0 6px;
+  }
+}
+
+@keyframes fade-swap {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes bar-grow {
+  from {
+    width: 0;
+  }
+}
+
+/*
+ * The hold is in here rather than in a timing function: with `linear` overall,
+ * the third-of-the-way stop puts roughly half a second of full-strength ink
+ * before the drain begins, which is what makes the row readable as "yours"
+ * rather than merely different.
+ */
+@keyframes ink-wash {
+  0% {
+    background-color: transparent;
+  }
+
+  8%,
+  32% {
+    background-color: color-mix(in oklab, var(--foreground) 9%, transparent);
+  }
+
+  100% {
+    background-color: transparent;
+  }
+}
+
+/*
+ * Reduced motion, handled as one system rather than per effect.
+ *
+ * The rule here is that travel is what triggers motion sensitivity, so every
+ * distance-based effect loses its movement and keeps whatever reports a state.
+ * Nothing is switched off wholesale: dropping an animation's opacity as well
+ * as its movement would take the feedback with it, and feedback that confirms
+ * an action has to survive.
+ *
+ * So `.settle` becomes a plain fade at routine-transition speed. `.bar-grow`
+ * lands on the width the data gave it -- the bar is the data, so the bar must
+ * still be there, just not drawn in.
+ *
+ * The one thing that is genuinely removed rather than softened is the
+ * navigation bars sliding out from under a scroll. That is not a decorative
+ * travel to shorten, it is a distance the page moves in response to the
+ * visitor's own scrolling -- so `useScrollingDown` simply reports "not
+ * scrolling" for these visitors and the bars stay put, with nothing to
+ * compensate for. There is no CSS rule for it because the fix is not a faster
+ * slide, it is no slide at all.
+ */
+/*
+ * Reduced transparency, which is a separate preference from reduced motion and is
+ * not implied by it -- someone can want less motion and still want the frosting.
+ *
+ * The nav bar, the mobile tab bar and the graduated frost under the nav all rely
+ * on `backdrop-filter`, and frosting is exactly what this preference exists to
+ * remove. The layer stack is switched off rather than made fainter: a
+ * `backdrop-filter` at low opacity costs the same to composite and still shows the
+ * blurred content behind it.
+ *
+ * The fallback is an opaque bar, not the absence of one. Losing the blur without
+ * replacing the background would put page content straight through the nav, which
+ * is worse than either the frosted or the solid version.
+ */
+@media (prefers-reduced-transparency: reduce) {
+  [data-slot="blur-layers"] {
+    display: none;
+  }
+
+  /*
+   * Translucency is what let text behind show through -- not the blur on its own --
+   * so it is the background that must become opaque, not just the filter.
+   */
+  [data-frost] {
+    background-color: var(--background);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /*
+   * `.fade-swap` needs no rule: it is opacity only already, so there is no
+   * travel in it to take away.
+   */
+
+  /* The arrival survives; the travel and the blur do not. */
+  .settle {
+    animation-name: settle-fade;
+    animation-duration: var(--motion-state);
+  }
+
+  /*
+   * `.bar-grow` lands straight on the width the data gave it. The bar is the
+   * data, so it has to still be there -- it just is not drawn in.
+   */
+  .bar-grow {
+    animation-name: none;
+  }
+
+  /*
+   * `.landed` needs no rule at all, which is the point of choosing a colour
+   * drain over a movement for this one: it is already the shape of feedback
+   * that reduced motion leaves intact. It is also the only confirmation a
+   * posted comment gets, so taking it away would be taking away the evidence
+   * that the action worked.
+   */
+}
+
+@keyframes settle-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/*
+ * Selection is a browser surface no design system ships, so it arrives as the
+ * platform's blue over a page built on zinc. Tinting it from the foreground
+ * keeps the highlight on-palette in both themes, and the tint follows the
+ * theme because it is mixed against `--background` at paint time.
+ */
+::selection {
+  background-color: color-mix(in oklab, var(--foreground) 16%, transparent);
+}
+
+/* The caret is the other default the app owns: matching it to the ink stops a
+   blue caret appearing in a monochrome field. */
+:root {
+  caret-color: var(--foreground);
+}
