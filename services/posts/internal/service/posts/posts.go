@@ -7,12 +7,11 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/koliader/tellmi-posts/internal/domain"
 	"github.com/koliader/tellmi-posts/internal/store/cache"
 	db "github.com/koliader/tellmi-posts/internal/store/db/sqlc"
-	"github.com/koliader/tellmi-posts/internal/transport/grpc/converter"
 	apperr "github.com/koliader/tellmi-sdk/errors"
 	errdb "github.com/koliader/tellmi-sdk/errors/db"
-	pb "github.com/koliader/tellmi-sdk/proto/pb"
 	"github.com/koliader/tellmi-sdk/token"
 	"github.com/rs/zerolog/log"
 )
@@ -34,8 +33,8 @@ const (
 // listPostsParams converts a request into sqlc parameters, normalising the
 // paging window and turning the optional filters into nullable parameters so
 // the query can skip them when they are unset.
-func listPostsParams(req *pb.ListPostsReq) db.ListPostsParams {
-	limit := req.GetLimit()
+func listPostsParams(req ListPostsParams) db.ListPostsParams {
+	limit := req.Limit
 	if limit <= 0 {
 		limit = defaultPageLimit
 	}
@@ -43,30 +42,30 @@ func listPostsParams(req *pb.ListPostsReq) db.ListPostsParams {
 		limit = maxPageLimit
 	}
 
-	offset := req.GetOffset()
+	offset := req.Offset
 	if offset < 0 {
 		offset = 0
 	}
 
-	sortOrder := req.GetSort()
+	sortOrder := req.Sort
 	if sortOrder != sortOldest {
 		sortOrder = sortNewest
 	}
 
 	var search *string
-	if s := req.GetSearch(); s != "" {
+	if s := req.Search; s != "" {
 		search = &s
 	}
 
 	var categoryID *int64
-	if id := req.GetCategoryId(); id > 0 {
+	if id := req.CategoryID; id > 0 {
 		categoryID = &id
 	}
 
 	return db.ListPostsParams{
 		Search:     search,
 		CategoryID: categoryID,
-		UserID:     parseUUIDFilter(req.GetUserId()),
+		UserID:     parseUUIDFilter(req.UserID),
 		SortOrder:  sortOrder,
 		PageOffset: int32(offset),
 		PageLimit:  limit,
@@ -93,21 +92,21 @@ func parseUUIDFilter(raw string) pgtype.UUID {
 
 // countPostsParams mirrors the filters of listPostsParams. The sort order does
 // not affect a count, so it is left out.
-func countPostsParams(req *pb.ListPostsReq) db.CountPostsParams {
+func countPostsParams(req ListPostsParams) db.CountPostsParams {
 	var search *string
-	if s := req.GetSearch(); s != "" {
+	if s := req.Search; s != "" {
 		search = &s
 	}
 
 	var categoryID *int64
-	if id := req.GetCategoryId(); id > 0 {
+	if id := req.CategoryID; id > 0 {
 		categoryID = &id
 	}
 
 	return db.CountPostsParams{
 		Search:     search,
 		CategoryID: categoryID,
-		UserID:     parseUUIDFilter(req.GetUserId()),
+		UserID:     parseUUIDFilter(req.UserID),
 	}
 }
 
@@ -115,21 +114,21 @@ func countPostsParams(req *pb.ListPostsReq) db.CountPostsParams {
 // newest-first listing, which is exactly what the cached feed holds. Any
 // search, category filter or reverse ordering has to go to PostgreSQL, since
 // the cached feed is a single unfiltered list.
-func isCacheableFeed(req *pb.ListPostsReq) bool {
-	return req.GetSearch() == "" &&
-		req.GetCategoryId() == 0 &&
+func isCacheableFeed(req ListPostsParams) bool {
+	return req.Search == "" &&
+		req.CategoryID == 0 &&
 		// An author filter makes this a different query. The cache holds a single
 		// unfiltered newest-first list, so serving a filtered request from it would
 		// return everyone's posts on a profile page -- not a stale subset, the
 		// wrong question entirely.
-		req.GetUserId() == "" &&
-		req.GetSort() != sortOldest
+		req.UserID == "" &&
+		req.Sort != sortOldest
 }
 
 func (s *Service) ListPosts(
 	ctx context.Context,
-	req *pb.ListPostsReq,
-) (*pb.ListPostsRes, error) {
+	req ListPostsParams,
+) (*domain.PostPage, error) {
 	params := listPostsParams(req)
 
 	// The count is needed on every response and is a separate, cheap indexed
@@ -156,7 +155,7 @@ func (s *Service) ListPosts(
 				log.Warn().Err(err).Msg("failed to get posts feed from cache")
 			}
 			if found {
-				return &pb.ListPostsRes{
+				return &domain.PostPage{
 					Posts:      cachedPosts,
 					TotalCount: total,
 				}, nil
@@ -179,7 +178,7 @@ func (s *Service) ListPosts(
 			)
 		}
 
-		posts := converter.ConvertPostRows(dbPosts)
+		posts := postRowsFromList(dbPosts)
 		if err := s.postsCache.SetFeed(ctx, posts); err != nil {
 			log.Warn().Err(err).Msg("failed to cache posts feed")
 		}
@@ -193,7 +192,7 @@ func (s *Service) ListPosts(
 			end = len(posts)
 		}
 
-		return &pb.ListPostsRes{
+		return &domain.PostPage{
 			Posts:      posts[start:end],
 			TotalCount: total,
 		}, nil
@@ -210,21 +209,21 @@ func (s *Service) ListPosts(
 		)
 	}
 
-	return &pb.ListPostsRes{
-		Posts:      converter.ConvertPostRows(dbPosts),
+	return &domain.PostPage{
+		Posts:      postRowsFromList(dbPosts),
 		TotalCount: total,
 	}, nil
 }
 
 func (s *Service) CreatePost(
 	ctx context.Context,
-	req *pb.CreatePostReq,
+	req CreatePostParams,
 	payload *token.Payload,
 ) (*db.Post, error) {
 	arg := db.CreatePostParams{
-		Title:       req.GetTitle(),
-		Description: req.GetDescription(),
-		CategoryID:  req.GetCategoryId(),
+		Title:       req.Title,
+		Description: req.Description,
+		CategoryID:  req.CategoryID,
 		UserID:      payload.ID,
 	}
 
@@ -249,7 +248,7 @@ func (s *Service) CreatePost(
 	// LTRIM). This makes it visible in the list with no delay and no
 	// invalidation of the cached feed.
 	if row, err := s.store.GetPostByID(ctx, post.ID); err == nil {
-		postRow := converter.ConvertGetPostByIDRow(row)
+		postRow := postRowFromGet(row)
 		if err := s.postsCache.SetByID(ctx, postRow); err != nil {
 			log.Warn().Err(err).Msg("failed to cache created post")
 		}
@@ -265,9 +264,8 @@ func (s *Service) CreatePost(
 
 func (s *Service) GetPostByID(
 	ctx context.Context,
-	req *pb.GetByIDReq,
-) (*pb.PostRow, error) {
-	id := req.GetId()
+	id int64,
+) (*domain.PostRow, error) {
 
 	// 1. Try Redis cache.
 	cachedPost, err := s.postsCache.GetByID(ctx, id)
@@ -300,7 +298,7 @@ func (s *Service) GetPostByID(
 	}
 
 	// 3. Convert DB model -> protobuf model.
-	post := converter.ConvertGetPostByIDRow(dbPost)
+	post := postRowFromGet(dbPost)
 
 	// 4. Store result in Redis.
 	if err := s.postsCache.SetByID(ctx, post); err != nil {
@@ -315,11 +313,11 @@ func (s *Service) GetPostByID(
 
 func (s *Service) EditPost(
 	ctx context.Context,
-	req *pb.EditPostReq,
+	req EditPostParams,
 	payload *token.Payload,
 ) (*db.Post, error) {
 	// 1. Get existing post to check ownership.
-	post, err := s.store.GetPostByID(ctx, req.GetId())
+	post, err := s.store.GetPostByID(ctx, req.ID)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, apperr.New(
@@ -345,10 +343,10 @@ func (s *Service) EditPost(
 
 	// 3. Update PostgreSQL.
 	arg := db.EditPostParams{
-		ID:          req.GetId(),
-		Title:       req.GetTitle(),
-		Description: req.GetDescription(),
-		CategoryID:  req.GetCategoryId(),
+		ID:          req.ID,
+		Title:       req.Title,
+		Description: req.Description,
+		CategoryID:  req.CategoryID,
 	}
 
 	updatedPost, err := s.store.EditPost(ctx, arg)
@@ -376,7 +374,7 @@ func (s *Service) EditPost(
 	}
 
 	// 4. Invalidate individual post cache.
-	if err := s.postsCache.DeleteByID(ctx, req.GetId()); err != nil {
+	if err := s.postsCache.DeleteByID(ctx, req.ID); err != nil {
 		log.Warn().
 			Err(err).
 			Msg("failed to invalidate post cache")
@@ -394,11 +392,11 @@ func (s *Service) EditPost(
 
 func (s *Service) DeletePost(
 	ctx context.Context,
-	req *pb.GetByIDReq,
+	id int64,
 	payload *token.Payload,
 ) error {
 	// 1. Get post to check ownership.
-	post, err := s.store.GetPostByID(ctx, req.GetId())
+	post, err := s.store.GetPostByID(ctx, id)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return apperr.New(
@@ -427,7 +425,7 @@ func (s *Service) DeletePost(
 	// The row survives so the client can offer an undo, and undo has to restore
 	// the same post: recreating it would mint a new id, drop every comment, and
 	// break any link already shared. A hard delete makes that impossible.
-	if _, err := s.store.DeletePost(ctx, req.GetId()); err != nil {
+	if _, err := s.store.DeletePost(ctx, id); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return apperr.New(
 				apperr.NotFound,
@@ -442,7 +440,7 @@ func (s *Service) DeletePost(
 		)
 	}
 
-	s.invalidatePost(ctx, req.GetId())
+	s.invalidatePost(ctx, id)
 
 	return nil
 }
@@ -457,10 +455,10 @@ func (s *Service) DeletePost(
  */
 func (s *Service) RestorePost(
 	ctx context.Context,
-	req *pb.GetByIDReq,
+	id int64,
 	payload *token.Payload,
 ) error {
-	post, err := s.store.GetPostIncludingDeleted(ctx, req.GetId())
+	post, err := s.store.GetPostIncludingDeleted(ctx, id)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return apperr.New(apperr.NotFound, notFound)
@@ -479,14 +477,14 @@ func (s *Service) RestorePost(
 	// the caller asked for, so this is a success rather than a 404 -- an undo that
 	// reports failure for a post that is already back would be a worse answer
 	// than silence.
-	if _, err := s.store.RestorePost(ctx, req.GetId()); err != nil {
+	if _, err := s.store.RestorePost(ctx, id); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return apperr.New(apperr.NotFound, notFound)
 		}
 		return apperr.New(apperr.Internal, "error to restore post: %v", err)
 	}
 
-	s.invalidatePost(ctx, req.GetId())
+	s.invalidatePost(ctx, id)
 
 	return nil
 }

@@ -9,7 +9,6 @@ import (
 	db "github.com/koliader/tellmi-posts/internal/store/db/sqlc"
 	apperr "github.com/koliader/tellmi-sdk/errors"
 	errdb "github.com/koliader/tellmi-sdk/errors/db"
-	pb "github.com/koliader/tellmi-sdk/proto/pb"
 	"github.com/koliader/tellmi-sdk/token"
 	"github.com/rs/zerolog/log"
 )
@@ -24,10 +23,10 @@ const (
 	maxPageLimit     = 100
 )
 
-func (s *Service) CreateComment(ctx context.Context, req *pb.CreateCommentReq, payload *token.Payload) (*db.Comment, error) {
+func (s *Service) CreateComment(ctx context.Context, postID int64, text string, payload *token.Payload) (*db.Comment, error) {
 	arg := db.CreateCommentParams{
-		Comment: req.GetComment(),
-		PostID:  req.GetPostId(),
+		Comment: text,
+		PostID:  postID,
 		UserID:  payload.ID,
 	}
 	comment, err := s.store.CreateComment(ctx, arg)
@@ -39,7 +38,7 @@ func (s *Service) CreateComment(ctx context.Context, req *pb.CreateCommentReq, p
 	}
 
 	// The cached PostRow carries commentsCount, so it is now stale.
-	s.invalidatePostCache(ctx, req.GetPostId())
+	s.invalidatePostCache(ctx, postID)
 
 	return &comment, nil
 }
@@ -52,14 +51,14 @@ func (s *Service) invalidatePostCache(ctx context.Context, postID int64) {
 
 func (s *Service) ListCommentsByUser(
 	ctx context.Context,
-	req *pb.ListCommentsByUserReq,
+	req ListCommentsByUserParams,
 ) (*[]db.ListCommentsByUserRow, int64, error) {
-	userID, err := uuid.Parse(req.GetUserId())
+	userID, err := uuid.Parse(req.UserID)
 	if err != nil {
 		return nil, 0, apperr.New(apperr.InvalidArgument, "invalid user id")
 	}
 
-	limit := req.GetLimit()
+	limit := req.Limit
 	if limit <= 0 {
 		limit = defaultPageLimit
 	}
@@ -67,7 +66,7 @@ func (s *Service) ListCommentsByUser(
 		limit = maxPageLimit
 	}
 
-	offset := req.GetOffset()
+	offset := req.Offset
 	if offset < 0 {
 		offset = 0
 	}
@@ -88,16 +87,16 @@ func (s *Service) ListCommentsByUser(
 	return &rows, total, nil
 }
 
-func (s *Service) ListCommentsByPost(ctx context.Context, req *pb.GetByIDReq) (*[]db.ListCommentsByPostRow, error) {
-	comments, err := s.store.ListCommentsByPost(ctx, req.GetId())
+func (s *Service) ListCommentsByPost(ctx context.Context, postID int64) (*[]db.ListCommentsByPostRow, error) {
+	comments, err := s.store.ListCommentsByPost(ctx, postID)
 	if err != nil {
 		return nil, apperr.New(apperr.Internal, "error to list comments: %v", err)
 	}
 	return &comments, nil
 }
 
-func (s *Service) EditComment(ctx context.Context, req *pb.EditCommentReq, payload *token.Payload) (*db.Comment, error) {
-	comment, err := s.store.GetComment(ctx, req.GetId())
+func (s *Service) EditComment(ctx context.Context, id int64, text string, payload *token.Payload) (*db.Comment, error) {
+	comment, err := s.store.GetComment(ctx, id)
 	if err != nil {
 		if err == pgx.ErrNoRows {
 			return nil, apperr.New(apperr.NotFound, notFound)
@@ -108,8 +107,8 @@ func (s *Service) EditComment(ctx context.Context, req *pb.EditCommentReq, paylo
 		return nil, apperr.New(apperr.PermissionDenied, "you have no access to edit this comment")
 	}
 	arg := db.EditCommentParams{
-		ID:         req.GetId(),
-		NewComment: req.GetComment(),
+		ID:         id,
+		NewComment: text,
 	}
 	updatedComment, err := s.store.EditComment(ctx, arg)
 	if err != nil {
@@ -121,8 +120,8 @@ func (s *Service) EditComment(ctx context.Context, req *pb.EditCommentReq, paylo
 	return &updatedComment, nil
 }
 
-func (s *Service) DeleteComment(ctx context.Context, req *pb.GetByIDReq, payload *token.Payload) error {
-	comment, err := s.store.GetComment(ctx, req.GetId())
+func (s *Service) DeleteComment(ctx context.Context, id int64, payload *token.Payload) error {
+	comment, err := s.store.GetComment(ctx, id)
 	if err != nil {
 		if err == pgx.ErrNoRows {
 			return apperr.New(apperr.NotFound, notFound)
@@ -132,7 +131,7 @@ func (s *Service) DeleteComment(ctx context.Context, req *pb.GetByIDReq, payload
 	if !payload.CanModify(comment.UserID) {
 		return apperr.New(apperr.PermissionDenied, "you have no access to delete this comment")
 	}
-	err = s.store.DeleteComment(ctx, req.GetId())
+	err = s.store.DeleteComment(ctx, id)
 	if err != nil {
 		if err == pgx.ErrNoRows {
 			return apperr.New(apperr.NotFound, notFound)
@@ -144,4 +143,11 @@ func (s *Service) DeleteComment(ctx context.Context, req *pb.GetByIDReq, payload
 	s.invalidatePostCache(ctx, comment.PostID)
 
 	return nil
+}
+
+// ListCommentsByUserParams pages through one member's comments.
+type ListCommentsByUserParams struct {
+	UserID string
+	Limit  int32
+	Offset int32
 }

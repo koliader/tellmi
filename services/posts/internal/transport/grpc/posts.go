@@ -3,6 +3,9 @@ package posts_server
 import (
 	"context"
 
+	categories_service "github.com/koliader/tellmi-posts/internal/service/categories"
+	comments_service "github.com/koliader/tellmi-posts/internal/service/comments"
+	posts_service "github.com/koliader/tellmi-posts/internal/service/posts"
 	"github.com/koliader/tellmi-posts/internal/transport/grpc/converter"
 	apperr "github.com/koliader/tellmi-sdk/errors"
 	pb "github.com/koliader/tellmi-sdk/proto/pb"
@@ -15,7 +18,11 @@ func (s *Server) CreatePost(ctx context.Context, req *pb.CreatePostReq) (*pb.Pos
 	if err != nil {
 		return nil, apperr.New(apperr.Unauthenticated, "error to authorize user: %v", err)
 	}
-	post, err := s.posts_service.CreatePost(ctx, req, payload)
+	post, err := s.posts_service.CreatePost(ctx, posts_service.CreatePostParams{
+		Title:       req.GetTitle(),
+		Description: req.GetDescription(),
+		CategoryID:  req.GetCategoryId(),
+	}, payload)
 	if err != nil {
 		return nil, err
 	}
@@ -24,19 +31,26 @@ func (s *Server) CreatePost(ctx context.Context, req *pb.CreatePostReq) (*pb.Pos
 }
 
 func (s *Server) ListPosts(ctx context.Context, req *pb.ListPostsReq) (*pb.ListPostsRes, error) {
-	posts, err := s.posts_service.ListPosts(ctx, req)
+	page, err := s.posts_service.ListPosts(ctx, posts_service.ListPostsParams{
+		Limit:      req.GetLimit(),
+		Offset:     req.GetOffset(),
+		Search:     req.GetSearch(),
+		CategoryID: req.GetCategoryId(),
+		Sort:       req.GetSort(),
+		UserID:     req.GetUserId(),
+	})
 	if err != nil {
 		return nil, err
 	}
-	return posts, nil
+	return &pb.ListPostsRes{Posts: converter.ConvertPostRows(page.Posts), TotalCount: page.TotalCount}, nil
 }
 
 func (s *Server) GetPostByID(ctx context.Context, req *pb.GetByIDReq) (*pb.PostRow, error) {
-	post, err := s.posts_service.GetPostByID(ctx, req)
+	post, err := s.posts_service.GetPostByID(ctx, req.GetId())
 	if err != nil {
 		return nil, err
 	}
-	return post, nil
+	return converter.ConvertPostRow(post), nil
 }
 
 func (s *Server) EditPost(ctx context.Context, req *pb.EditPostReq) (*pb.Post, error) {
@@ -45,7 +59,12 @@ func (s *Server) EditPost(ctx context.Context, req *pb.EditPostReq) (*pb.Post, e
 		return nil, apperr.New(apperr.Unauthenticated, "error to authorize user: %v", err)
 	}
 
-	post, err := s.posts_service.EditPost(ctx, req, payload)
+	post, err := s.posts_service.EditPost(ctx, posts_service.EditPostParams{
+		ID:          req.GetId(),
+		Title:       req.GetTitle(),
+		Description: req.GetDescription(),
+		CategoryID:  req.GetCategoryId(),
+	}, payload)
 	if err != nil {
 		return nil, err
 	}
@@ -58,7 +77,7 @@ func (s *Server) DeletePost(ctx context.Context, req *pb.GetByIDReq) (*pb.Succes
 		return nil, apperr.New(apperr.Unauthenticated, "error to authorize user: %v", err)
 	}
 
-	err = s.posts_service.DeletePost(ctx, req, payload)
+	err = s.posts_service.DeletePost(ctx, req.GetId(), payload)
 	if err != nil {
 		return nil, err
 	}
@@ -71,7 +90,7 @@ func (s *Server) RestorePost(ctx context.Context, req *pb.GetByIDReq) (*pb.Succe
 		return nil, apperr.New(apperr.Unauthenticated, "error to authorize user: %v", err)
 	}
 
-	if err := s.posts_service.RestorePost(ctx, req, payload); err != nil {
+	if err := s.posts_service.RestorePost(ctx, req.GetId(), payload); err != nil {
 		return nil, err
 	}
 	return &pb.Success{}, nil
@@ -85,7 +104,7 @@ func (s *Server) CreateCategory(ctx context.Context, req *pb.CreateCategoryReq) 
 		return nil, apperr.New(apperr.Unauthenticated, "error to authorize admin: %v", err)
 
 	}
-	category, err := s.categories_service.CreateCategory(ctx, req)
+	category, err := s.categories_service.CreateCategory(ctx, req.GetName(), req.GetColor())
 	if err != nil {
 		return nil, err
 	}
@@ -107,7 +126,11 @@ func (s *Server) EditCategory(ctx context.Context, req *pb.EditCategoryReq) (*pb
 		return nil, apperr.New(apperr.Unauthenticated, "error to authorize admin: %v", err)
 	}
 
-	err = s.categories_service.EditCategory(ctx, req)
+	err = s.categories_service.EditCategory(ctx, categories_service.EditCategoryParams{
+		ID:    req.GetId(),
+		Name:  req.GetName(),
+		Color: req.GetColor(),
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -120,7 +143,7 @@ func (s *Server) DeleteCategory(ctx context.Context, req *pb.GetByIDReq) (*pb.Su
 		return nil, apperr.New(apperr.Unauthenticated, "error to authorize admin: %v", err)
 	}
 
-	err = s.categories_service.DeleteCategory(ctx, req)
+	err = s.categories_service.DeleteCategory(ctx, req.GetId())
 	if err != nil {
 		return nil, err
 	}
@@ -135,7 +158,7 @@ func (s *Server) CreateComment(ctx context.Context, req *pb.CreateCommentReq) (*
 		return nil, apperr.New(apperr.Unauthenticated, "error to authorize user: %v", err)
 	}
 
-	comment, err := s.comments_service.CreateComment(ctx, req, payload)
+	comment, err := s.comments_service.CreateComment(ctx, req.GetPostId(), req.GetComment(), payload)
 	if err != nil {
 		return nil, err
 	}
@@ -143,7 +166,11 @@ func (s *Server) CreateComment(ctx context.Context, req *pb.CreateCommentReq) (*
 }
 
 func (s *Server) ListCommentsByUser(ctx context.Context, req *pb.ListCommentsByUserReq) (*pb.ListCommentsByUserRes, error) {
-	rows, total, err := s.comments_service.ListCommentsByUser(ctx, req)
+	rows, total, err := s.comments_service.ListCommentsByUser(ctx, comments_service.ListCommentsByUserParams{
+		UserID: req.GetUserId(),
+		Limit:  req.GetLimit(),
+		Offset: req.GetOffset(),
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -154,7 +181,7 @@ func (s *Server) ListCommentsByUser(ctx context.Context, req *pb.ListCommentsByU
 }
 
 func (s *Server) ListCommentsByPost(ctx context.Context, req *pb.GetByIDReq) (*pb.ListCommentsRes, error) {
-	comments, err := s.comments_service.ListCommentsByPost(ctx, req)
+	comments, err := s.comments_service.ListCommentsByPost(ctx, req.GetId())
 	if err != nil {
 		return nil, err
 	}
@@ -168,7 +195,7 @@ func (s *Server) EditComment(ctx context.Context, req *pb.EditCommentReq) (*pb.C
 		return nil, apperr.New(apperr.Unauthenticated, "error to authorize user: %v", err)
 	}
 
-	comment, err := s.comments_service.EditComment(ctx, req, payload)
+	comment, err := s.comments_service.EditComment(ctx, req.GetId(), req.GetComment(), payload)
 	if err != nil {
 		return nil, err
 	}
@@ -181,7 +208,7 @@ func (s *Server) DeleteComment(ctx context.Context, req *pb.GetByIDReq) (*pb.Suc
 		return nil, apperr.New(apperr.Unauthenticated, "error to authorize user: %v", err)
 	}
 
-	err = s.comments_service.DeleteComment(ctx, req, payload)
+	err = s.comments_service.DeleteComment(ctx, req.GetId(), payload)
 	if err != nil {
 		return nil, err
 	}

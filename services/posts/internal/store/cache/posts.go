@@ -6,9 +6,9 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/koliader/tellmi-posts/internal/domain"
 	redisclient "github.com/koliader/tellmi-posts/internal/store/redis"
 	errdb "github.com/koliader/tellmi-sdk/errors/db"
-	"github.com/koliader/tellmi-sdk/proto/pb"
 	"github.com/redis/go-redis/v9"
 )
 
@@ -54,7 +54,7 @@ func (c *PostsCache) GetFeed(
 	ctx context.Context,
 	limit int,
 	offset int,
-) ([]*pb.PostRow, bool, error) {
+) ([]*domain.PostRow, bool, error) {
 	n, err := c.redis.LLen(ctx, feedKey)
 	if err != nil {
 		return nil, false, fmt.Errorf("get feed length: %w", err)
@@ -74,9 +74,9 @@ func (c *PostsCache) GetFeed(
 		return nil, false, fmt.Errorf("get feed window: %w", err)
 	}
 
-	posts := make([]*pb.PostRow, 0, len(elements))
+	posts := make([]*domain.PostRow, 0, len(elements))
 	for _, el := range elements {
-		var post pb.PostRow
+		var post domain.PostRow
 		if err := json.Unmarshal([]byte(el), &post); err != nil {
 			return nil, false, fmt.Errorf("unmarshal feed post: %w", err)
 		}
@@ -89,7 +89,7 @@ func (c *PostsCache) GetFeed(
 // SetFeed replaces the feed with posts ordered newest-first.
 func (c *PostsCache) SetFeed(
 	ctx context.Context,
-	posts []*pb.PostRow,
+	posts []*domain.PostRow,
 ) error {
 	elements := make([]string, 0, len(posts))
 	for _, post := range posts {
@@ -121,7 +121,7 @@ func (c *PostsCache) SetFeed(
 // with no delay and no cache invalidation.
 func (c *PostsCache) PrependPost(
 	ctx context.Context,
-	post *pb.PostRow,
+	post *domain.PostRow,
 ) error {
 	data, err := json.Marshal(post)
 	if err != nil {
@@ -154,7 +154,7 @@ func (c *PostsCache) DeleteFeed(ctx context.Context) error {
 func (c *PostsCache) GetByID(
 	ctx context.Context,
 	id int64,
-) (*pb.PostRow, error) {
+) (*domain.PostRow, error) {
 	key := postByIDKey(id)
 
 	data, err := c.redis.Get(ctx, key)
@@ -166,7 +166,7 @@ func (c *PostsCache) GetByID(
 		return nil, fmt.Errorf("get post from cache: %w", err)
 	}
 
-	var post pb.PostRow
+	var post domain.PostRow
 
 	if err := json.Unmarshal([]byte(data), &post); err != nil {
 		return nil, fmt.Errorf("unmarshal cached post: %w", err)
@@ -177,14 +177,14 @@ func (c *PostsCache) GetByID(
 
 func (c *PostsCache) SetByID(
 	ctx context.Context,
-	post *pb.PostRow,
+	post *domain.PostRow,
 ) error {
 	data, err := json.Marshal(post)
 	if err != nil {
 		return fmt.Errorf("marshal post: %w", err)
 	}
 
-	key := postByIDKey(post.GetId())
+	key := postByIDKey(post.ID)
 
 	if err := c.redis.Set(ctx, key, string(data)); err != nil {
 		return fmt.Errorf("set post cache: %w", err)
