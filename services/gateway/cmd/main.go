@@ -3,8 +3,8 @@ package main
 import (
 	"github.com/rs/zerolog/log"
 
-	"github.com/koliader/tellmi-gateway/internal/app/api"
 	"github.com/koliader/tellmi-gateway/internal/config"
+	"github.com/koliader/tellmi-gateway/internal/transport/api"
 	"github.com/koliader/tellmi-sdk/app"
 	"github.com/koliader/tellmi-sdk/otel"
 )

@@ -5,10 +5,10 @@ import (
 
 	"github.com/rs/zerolog/log"
 
-	posts_server "github.com/koliader/tellmi-posts/internal/app/grpc/posts"
-	"github.com/koliader/tellmi-posts/internal/lib/config"
+	"github.com/koliader/tellmi-posts/internal/config"
 	db "github.com/koliader/tellmi-posts/internal/store/db/sqlc"
 	redisclient "github.com/koliader/tellmi-posts/internal/store/redis"
+	posts_server "github.com/koliader/tellmi-posts/internal/transport/grpc"
 	"github.com/koliader/tellmi-sdk/app"
 	"github.com/koliader/tellmi-sdk/otel"
 	pb "github.com/koliader/tellmi-sdk/proto/pb"

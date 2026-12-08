@@ -7,7 +7,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/koliader/tellmi-sdk/random"
-	"github.com/koliader/tellmi-users/internal/lib/password"
+	"github.com/koliader/tellmi-users/internal/service/password"
 	db "github.com/koliader/tellmi-users/internal/store/db/sqlc"
 	"github.com/stretchr/testify/require"
 )

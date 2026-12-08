@@ -12,10 +12,10 @@ import (
 	pb "github.com/koliader/tellmi-sdk/proto/pb"
 	"github.com/koliader/tellmi-sdk/rabbitmq"
 	"github.com/koliader/tellmi-sdk/token"
-	users_server "github.com/koliader/tellmi-users/internal/app/grpc/users"
-	"github.com/koliader/tellmi-users/internal/dispatcher"
-	users_service "github.com/koliader/tellmi-users/internal/services/users"
+	users_service "github.com/koliader/tellmi-users/internal/service/users"
 	db "github.com/koliader/tellmi-users/internal/store/db/sqlc"
+	"github.com/koliader/tellmi-users/internal/transport/dispatcher"
+	users_server "github.com/koliader/tellmi-users/internal/transport/grpc"
 )
 
 type Config struct {
