@@ -41,7 +41,7 @@ type Config struct {
 	RefreshTokenDuration time.Duration `mapstructure:"REFRESH_TOKEN_DURATION"`
 	Environment          string        `mapstructure:"ENVIRONMENT"`
 	RbmUrl               string        `mapstructure:"RBM_URL"`
-	HealthAddress        string        `mapstructure:"HEALTH_ADDRESS"`
+	HealthAddress        string        `mapstructure:"HEALTH_ADDRESS" config:"optional"`
 }
 
 func main() {

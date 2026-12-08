@@ -10,9 +10,9 @@ type Config struct {
 	TokenKey      string `mapstructure:"TOKEN_KEY"`
 	Environment   string `mapstructure:"ENVIRONMENT"`
 	RbmUrl        string `mapstructure:"RBM_URL"`
-	HealthAddress string `mapstructure:"HEALTH_ADDRESS"`
+	HealthAddress string `mapstructure:"HEALTH_ADDRESS" config:"optional"`
 	RedisUrl      string `mapstructure:"REDIS_URL"`
-	RedisDBNumber int    `mapstructure:"REDIS_DB_NUMBER"`
+	RedisDBNumber int    `mapstructure:"REDIS_DB_NUMBER" config:"optional"`
 }
 
 func LoadConfig(path string) (Config, error) {

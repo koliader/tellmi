@@ -2,6 +2,7 @@ package config
 
 import (
 	"os"
+	"strings"
 	"testing"
 	"time"
 )
@@ -73,6 +74,38 @@ func TestLoadContainerPath(t *testing.T) {
 	}
 	if cfg.ServerAddress != "0.0.0.0:8081" {
 		t.Fatalf("Load did not use env path: %+v", cfg)
+	}
+}
+
+func TestLoadEnvMissingRequired(t *testing.T) {
+	cleanup := setEnv(t)
+	defer cleanup()
+	os.Unsetenv("TOKEN_KEY")
+	os.Unsetenv("RBM_URL")
+
+	var cfg envTestCfg
+	err := LoadEnv(&cfg)
+	if err == nil {
+		t.Fatal("expected an error for missing required values")
+	}
+	for _, key := range []string{"TOKEN_KEY", "RBM_URL"} {
+		if !strings.Contains(err.Error(), key) {
+			t.Fatalf("error %q does not name %s", err, key)
+		}
+	}
+}
+
+func TestLoadEnvOptionalMayBeEmpty(t *testing.T) {
+	cleanup := setEnv(t)
+	defer cleanup()
+	os.Unsetenv("HEALTH_ADDRESS")
+
+	var cfg struct {
+		DBSource      string `mapstructure:"DB_SOURCE"`
+		HealthAddress string `mapstructure:"HEALTH_ADDRESS" config:"optional"`
+	}
+	if err := LoadEnv(&cfg); err != nil {
+		t.Fatalf("optional field must not be required: %v", err)
 	}
 }
 

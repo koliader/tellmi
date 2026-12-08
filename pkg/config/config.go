@@ -1,12 +1,20 @@
 package config
 
 import (
+	"fmt"
 	"os"
 	"reflect"
+	"strings"
 
 	"github.com/spf13/viper"
 )
 
+// Every field of a config struct is required: loading fails when one is left at
+// its zero value, so a missing variable stops the service at startup instead of
+// running with an empty address or key. A field that may legitimately be empty
+// is tagged `config:"optional"`.
+
+// LoadConfig reads app.env from path; environment variables override it.
 func LoadConfig(path string, cfg interface{}) error {
 	viper.AddConfigPath(path)
 	viper.SetConfigName("app")
@@ -16,7 +24,10 @@ func LoadConfig(path string, cfg interface{}) error {
 	if err := viper.ReadInConfig(); err != nil {
 		return err
 	}
-	return viper.Unmarshal(cfg)
+	if err := viper.Unmarshal(cfg); err != nil {
+		return err
+	}
+	return checkRequired(cfg)
 }
 
 func IsContainer() bool {
@@ -32,7 +43,38 @@ func LoadEnv(cfg interface{}) error {
 	for _, key := range configKeys(cfg) {
 		v.Set(key, os.Getenv(key))
 	}
-	return v.Unmarshal(cfg)
+	if err := v.Unmarshal(cfg); err != nil {
+		return err
+	}
+	return checkRequired(cfg)
+}
+
+func checkRequired(cfg interface{}) error {
+	val := reflect.ValueOf(cfg)
+	if val.Kind() == reflect.Ptr {
+		val = val.Elem()
+	}
+	if val.Kind() != reflect.Struct {
+		return nil
+	}
+
+	var missing []string
+	t := val.Type()
+	for i := 0; i < t.NumField(); i++ {
+		field := t.Field(i)
+		if field.Tag.Get("config") == "optional" || !val.Field(i).IsZero() {
+			continue
+		}
+		key := field.Tag.Get("mapstructure")
+		if key == "" {
+			key = field.Name
+		}
+		missing = append(missing, key)
+	}
+	if len(missing) > 0 {
+		return fmt.Errorf("missing required config: %s", strings.Join(missing, ", "))
+	}
+	return nil
 }
 
 func configKeys(cfg interface{}) []string {

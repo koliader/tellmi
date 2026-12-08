@@ -6,7 +6,7 @@ type Config struct {
 	UsersServiceAddress string `mapstructure:"USERS_SERVICE_ADDRESS"`
 	PostsServiceAddress string `mapstructure:"POSTS_SERVICE_ADDRESS"`
 	ServerAddress       string `mapstructure:"SERVER_ADDRESS"`
-	HealthAddress       string `mapstructure:"HEALTH_ADDRESS"`
+	HealthAddress       string `mapstructure:"HEALTH_ADDRESS" config:"optional"`
 	TokenKey            string `mapstructure:"TOKEN_KEY"`
 	Environment         string `mapstructure:"ENVIRONMENT"`
 }
