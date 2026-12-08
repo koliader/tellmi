@@ -1,33 +1,24 @@
 package api
 
 import (
-	"context"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
-	"github.com/koliader/tellmi-gateway/internal/transport/api/apierror"
-	"github.com/koliader/tellmi-gateway/internal/transport/api/middleware"
 	"github.com/koliader/tellmi-sdk/model"
 )
 
 func (s *Server) createPost(ctx *gin.Context) {
 	var req model.CreatePostReq
 	if err := ctx.ShouldBindJSON(&req); err != nil {
-		ctx.JSON(http.StatusBadRequest, apierror.ErrorInvalidArguments(err))
+		badRequest(ctx, err)
 		return
 	}
 
-	c, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
+	headers := authHeaders(ctx)
 
-	authPayload := ctx.MustGet(middleware.AuthorizationPayloadKey).(*string)
-	headers := model.AuthHeaders{
-		Token: *authPayload,
-	}
-
-	res, code, err := s.postsClient.CreatePost(c, req, headers)
+	res, code, err := s.postsClient.CreatePost(ctx, req, headers)
 	if err != nil {
-		ctx.JSON(apierror.ErrorCode(code), apierror.ErrorResponse(err))
+		fail(ctx, code, err)
 		return
 	}
 	ctx.JSON(http.StatusOK, res)
@@ -36,16 +27,13 @@ func (s *Server) createPost(ctx *gin.Context) {
 func (s *Server) listPosts(ctx *gin.Context) {
 	var req model.ListPostsReq
 	if err := ctx.ShouldBindQuery(&req); err != nil {
-		ctx.JSON(http.StatusBadRequest, apierror.ErrorInvalidArguments(err))
+		badRequest(ctx, err)
 		return
 	}
 
-	c, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
-
-	res, code, err := s.postsClient.ListPosts(c, req)
+	res, code, err := s.postsClient.ListPosts(ctx, req)
 	if err != nil {
-		ctx.JSON(apierror.ErrorCode(code), apierror.ErrorResponse(err))
+		fail(ctx, code, err)
 		return
 	}
 	ctx.JSON(http.StatusOK, newPostsListResponse(res))
@@ -54,16 +42,13 @@ func (s *Server) listPosts(ctx *gin.Context) {
 func (s *Server) getPostById(ctx *gin.Context) {
 	var req model.IDReq
 	if err := ctx.ShouldBindUri(&req); err != nil {
-		ctx.JSON(http.StatusBadRequest, apierror.ErrorInvalidArguments(err))
+		badRequest(ctx, err)
 		return
 	}
 
-	c, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
-
-	res, code, err := s.postsClient.GetPostByID(c, &req)
+	res, code, err := s.postsClient.GetPostByID(ctx, &req)
 	if err != nil {
-		ctx.JSON(apierror.ErrorCode(code), apierror.ErrorResponse(err))
+		fail(ctx, code, err)
 		return
 	}
 	ctx.JSON(http.StatusOK, res)
@@ -72,21 +57,15 @@ func (s *Server) getPostById(ctx *gin.Context) {
 func (s *Server) editPost(ctx *gin.Context) {
 	var req model.EditPostReq
 	if err := ctx.ShouldBindJSON(&req); err != nil {
-		ctx.JSON(http.StatusBadRequest, apierror.ErrorInvalidArguments(err))
+		badRequest(ctx, err)
 		return
 	}
 
-	c, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
+	headers := authHeaders(ctx)
 
-	authPayload := ctx.MustGet(middleware.AuthorizationPayloadKey).(*string)
-	headers := model.AuthHeaders{
-		Token: *authPayload,
-	}
-
-	res, code, err := s.postsClient.EditPost(c, req, headers)
+	res, code, err := s.postsClient.EditPost(ctx, req, headers)
 	if err != nil {
-		ctx.JSON(apierror.ErrorCode(code), apierror.ErrorResponse(err))
+		fail(ctx, code, err)
 		return
 	}
 	ctx.JSON(http.StatusOK, res)
@@ -95,21 +74,15 @@ func (s *Server) editPost(ctx *gin.Context) {
 func (s *Server) deletePost(ctx *gin.Context) {
 	var req model.IDReq
 	if err := ctx.ShouldBindUri(&req); err != nil {
-		ctx.JSON(http.StatusBadRequest, apierror.ErrorInvalidArguments(err))
+		badRequest(ctx, err)
 		return
 	}
 
-	c, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
+	headers := authHeaders(ctx)
 
-	authPayload := ctx.MustGet(middleware.AuthorizationPayloadKey).(*string)
-	headers := model.AuthHeaders{
-		Token: *authPayload,
-	}
-
-	res, code, err := s.postsClient.DeletePost(c, &req, headers)
+	res, code, err := s.postsClient.DeletePost(ctx, &req, headers)
 	if err != nil {
-		ctx.JSON(apierror.ErrorCode(code), apierror.ErrorResponse(err))
+		fail(ctx, code, err)
 		return
 	}
 	ctx.JSON(http.StatusOK, res)
@@ -125,19 +98,15 @@ func (s *Server) deletePost(ctx *gin.Context) {
 func (s *Server) restorePost(ctx *gin.Context) {
 	var req model.IDReq
 	if err := ctx.ShouldBindUri(&req); err != nil {
-		ctx.JSON(http.StatusBadRequest, apierror.ErrorInvalidArguments(err))
+		badRequest(ctx, err)
 		return
 	}
 
-	c, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
+	headers := authHeaders(ctx)
 
-	authPayload := ctx.MustGet(middleware.AuthorizationPayloadKey).(*string)
-	headers := model.AuthHeaders{Token: *authPayload}
-
-	res, code, err := s.postsClient.RestorePost(c, &req, headers)
+	res, code, err := s.postsClient.RestorePost(ctx, &req, headers)
 	if err != nil {
-		ctx.JSON(apierror.ErrorCode(code), apierror.ErrorResponse(err))
+		fail(ctx, code, err)
 		return
 	}
 	ctx.JSON(http.StatusOK, res)

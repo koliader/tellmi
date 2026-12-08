@@ -1,12 +1,9 @@
 package api
 
 import (
-	"context"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
-	"github.com/koliader/tellmi-gateway/internal/transport/api/apierror"
-	"github.com/koliader/tellmi-gateway/internal/transport/api/middleware"
 	"github.com/koliader/tellmi-sdk/model"
 	"github.com/koliader/tellmi-sdk/proto/pb"
 )
@@ -14,21 +11,15 @@ import (
 func (s *Server) createCategory(ctx *gin.Context) {
 	var req model.CreateCategoryReq
 	if err := ctx.ShouldBindJSON(&req); err != nil {
-		ctx.JSON(http.StatusBadRequest, apierror.ErrorInvalidArguments(err))
+		badRequest(ctx, err)
 		return
 	}
 
-	c, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
+	headers := authHeaders(ctx)
 
-	authPayload := ctx.MustGet(middleware.AuthorizationPayloadKey).(*string)
-	headers := model.AuthHeaders{
-		Token: *authPayload,
-	}
-
-	res, code, err := s.postsClient.CreateCategory(c, req, headers)
+	res, code, err := s.postsClient.CreateCategory(ctx, req, headers)
 	if err != nil {
-		ctx.JSON(apierror.ErrorCode(code), apierror.ErrorResponse(err))
+		fail(ctx, code, err)
 		return
 	}
 
@@ -36,12 +27,9 @@ func (s *Server) createCategory(ctx *gin.Context) {
 }
 
 func (s *Server) listCategories(ctx *gin.Context) {
-	c, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
-
-	res, code, err := s.postsClient.ListCategories(c)
+	res, code, err := s.postsClient.ListCategories(ctx)
 	if err != nil {
-		ctx.JSON(apierror.ErrorCode(code), apierror.ErrorResponse(err))
+		fail(ctx, code, err)
 		return
 	}
 	categories := res.Categories
@@ -54,21 +42,15 @@ func (s *Server) listCategories(ctx *gin.Context) {
 func (s *Server) editCategory(ctx *gin.Context) {
 	var req model.EditCategoryReq
 	if err := ctx.ShouldBindJSON(&req); err != nil {
-		ctx.JSON(http.StatusBadRequest, apierror.ErrorInvalidArguments(err))
+		badRequest(ctx, err)
 		return
 	}
 
-	c, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
+	headers := authHeaders(ctx)
 
-	authPayload := ctx.MustGet(middleware.AuthorizationPayloadKey).(*string)
-	headers := model.AuthHeaders{
-		Token: *authPayload,
-	}
-
-	res, code, err := s.postsClient.EditCategory(c, req, headers)
+	res, code, err := s.postsClient.EditCategory(ctx, req, headers)
 	if err != nil {
-		ctx.JSON(apierror.ErrorCode(code), apierror.ErrorResponse(err))
+		fail(ctx, code, err)
 		return
 	}
 	ctx.JSON(http.StatusOK, res)
@@ -77,21 +59,15 @@ func (s *Server) editCategory(ctx *gin.Context) {
 func (s *Server) deleteCategory(ctx *gin.Context) {
 	var req model.IDReq
 	if err := ctx.ShouldBindUri(&req); err != nil {
-		ctx.JSON(http.StatusBadRequest, apierror.ErrorInvalidArguments(err))
+		badRequest(ctx, err)
 		return
 	}
 
-	c, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
+	headers := authHeaders(ctx)
 
-	authPayload := ctx.MustGet(middleware.AuthorizationPayloadKey).(*string)
-	headers := model.AuthHeaders{
-		Token: *authPayload,
-	}
-
-	res, code, err := s.postsClient.DeleteCategory(c, &req, headers)
+	res, code, err := s.postsClient.DeleteCategory(ctx, &req, headers)
 	if err != nil {
-		ctx.JSON(apierror.ErrorCode(code), apierror.ErrorResponse(err))
+		fail(ctx, code, err)
 		return
 	}
 	ctx.JSON(http.StatusOK, res)

@@ -1,12 +1,9 @@
 package api
 
 import (
-	"context"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
-	"github.com/koliader/tellmi-gateway/internal/transport/api/apierror"
-	"github.com/koliader/tellmi-gateway/internal/transport/api/middleware"
 	"github.com/koliader/tellmi-sdk/model"
 	"github.com/koliader/tellmi-sdk/proto/pb"
 )
@@ -14,21 +11,15 @@ import (
 func (s *Server) createComment(ctx *gin.Context) {
 	var req model.CreateCommentReq
 	if err := ctx.ShouldBindJSON(&req); err != nil {
-		ctx.JSON(http.StatusBadRequest, apierror.ErrorInvalidArguments(err))
+		badRequest(ctx, err)
 		return
 	}
 
-	c, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
+	headers := authHeaders(ctx)
 
-	authPayload := ctx.MustGet(middleware.AuthorizationPayloadKey).(*string)
-	headers := model.AuthHeaders{
-		Token: *authPayload,
-	}
-
-	res, code, err := s.postsClient.CreateComment(c, req, headers)
+	res, code, err := s.postsClient.CreateComment(ctx, req, headers)
 	if err != nil {
-		ctx.JSON(apierror.ErrorCode(code), apierror.ErrorResponse(err))
+		fail(ctx, code, err)
 		return
 	}
 	ctx.JSON(http.StatusOK, res)
@@ -46,20 +37,17 @@ func (s *Server) listCommentsByUser(ctx *gin.Context) {
 	// query left UserID empty, which reached the service as an unparseable uuid
 	// and answered every request with "invalid user id".
 	if err := ctx.ShouldBindUri(&req); err != nil {
-		ctx.JSON(http.StatusBadRequest, apierror.ErrorInvalidArguments(err))
+		badRequest(ctx, err)
 		return
 	}
 	if err := ctx.ShouldBindQuery(&req); err != nil {
-		ctx.JSON(http.StatusBadRequest, apierror.ErrorInvalidArguments(err))
+		badRequest(ctx, err)
 		return
 	}
 
-	c, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
-
-	res, code, err := s.postsClient.ListCommentsByUser(c, req)
+	res, code, err := s.postsClient.ListCommentsByUser(ctx, req)
 	if err != nil {
-		ctx.JSON(apierror.ErrorCode(code), apierror.ErrorResponse(err))
+		fail(ctx, code, err)
 		return
 	}
 	ctx.JSON(http.StatusOK, newCommentsListResponse(res))
@@ -68,16 +56,13 @@ func (s *Server) listCommentsByUser(ctx *gin.Context) {
 func (s *Server) listCommentsByPost(ctx *gin.Context) {
 	var req model.IDReq
 	if err := ctx.ShouldBindUri(&req); err != nil {
-		ctx.JSON(http.StatusBadRequest, apierror.ErrorInvalidArguments(err))
+		badRequest(ctx, err)
 		return
 	}
 
-	c, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
-
-	res, code, err := s.postsClient.ListCommentsByPost(c, &req)
+	res, code, err := s.postsClient.ListCommentsByPost(ctx, &req)
 	if err != nil {
-		ctx.JSON(apierror.ErrorCode(code), apierror.ErrorResponse(err))
+		fail(ctx, code, err)
 		return
 	}
 	// A nil slice would serialise as `null`, which clients have to guard
@@ -92,21 +77,15 @@ func (s *Server) listCommentsByPost(ctx *gin.Context) {
 func (s *Server) editComment(ctx *gin.Context) {
 	var req model.EditCommentReq
 	if err := ctx.ShouldBindJSON(&req); err != nil {
-		ctx.JSON(http.StatusBadRequest, apierror.ErrorInvalidArguments(err))
+		badRequest(ctx, err)
 		return
 	}
 
-	c, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
+	headers := authHeaders(ctx)
 
-	authPayload := ctx.MustGet(middleware.AuthorizationPayloadKey).(*string)
-	headers := model.AuthHeaders{
-		Token: *authPayload,
-	}
-
-	res, code, err := s.postsClient.EditComment(c, req, headers)
+	res, code, err := s.postsClient.EditComment(ctx, req, headers)
 	if err != nil {
-		ctx.JSON(apierror.ErrorCode(code), apierror.ErrorResponse(err))
+		fail(ctx, code, err)
 		return
 	}
 	ctx.JSON(http.StatusOK, res)
@@ -115,21 +94,15 @@ func (s *Server) editComment(ctx *gin.Context) {
 func (s *Server) deleteComment(ctx *gin.Context) {
 	var req model.IDReq
 	if err := ctx.ShouldBindUri(&req); err != nil {
-		ctx.JSON(http.StatusBadRequest, apierror.ErrorInvalidArguments(err))
+		badRequest(ctx, err)
 		return
 	}
 
-	c, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
+	headers := authHeaders(ctx)
 
-	authPayload := ctx.MustGet(middleware.AuthorizationPayloadKey).(*string)
-	headers := model.AuthHeaders{
-		Token: *authPayload,
-	}
-
-	res, code, err := s.postsClient.DeleteComment(c, &req, headers)
+	res, code, err := s.postsClient.DeleteComment(ctx, &req, headers)
 	if err != nil {
-		ctx.JSON(apierror.ErrorCode(code), apierror.ErrorResponse(err))
+		fail(ctx, code, err)
 		return
 	}
 	ctx.JSON(http.StatusOK, res)

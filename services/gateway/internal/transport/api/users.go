@@ -1,7 +1,6 @@
 package api
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -10,24 +9,19 @@ import (
 	"strings"
 
 	"github.com/gin-gonic/gin"
-	"github.com/koliader/tellmi-gateway/internal/transport/api/apierror"
-	"github.com/koliader/tellmi-gateway/internal/transport/api/middleware"
 	"github.com/koliader/tellmi-sdk/model"
 )
 
 func (s *Server) register(ctx *gin.Context) {
 	var req model.RegisterReq
 	if err := ctx.ShouldBindJSON(&req); err != nil {
-		ctx.JSON(http.StatusBadRequest, apierror.ErrorInvalidArguments(err))
+		badRequest(ctx, err)
 		return
 	}
 
-	c, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
-
-	res, code, err := s.usersClient.Register(c, req)
+	res, code, err := s.usersClient.Register(ctx, req)
 	if err != nil {
-		ctx.JSON(apierror.ErrorCode(code), apierror.ErrorResponse(err))
+		fail(ctx, code, err)
 		return
 	}
 	ctx.JSON(http.StatusOK, gin.H{
@@ -39,16 +33,13 @@ func (s *Server) register(ctx *gin.Context) {
 func (s *Server) login(ctx *gin.Context) {
 	var req model.LoginReq
 	if err := ctx.ShouldBindJSON(&req); err != nil {
-		ctx.JSON(http.StatusBadRequest, apierror.ErrorInvalidArguments(err))
+		badRequest(ctx, err)
 		return
 	}
 
-	c, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
-
-	res, code, err := s.usersClient.Login(c, req)
+	res, code, err := s.usersClient.Login(ctx, req)
 	if err != nil {
-		ctx.JSON(apierror.ErrorCode(code), apierror.ErrorResponse(err))
+		fail(ctx, code, err)
 		return
 	}
 	ctx.JSON(http.StatusOK, gin.H{
@@ -60,16 +51,13 @@ func (s *Server) login(ctx *gin.Context) {
 func (s *Server) refresh(ctx *gin.Context) {
 	var req model.RefreshReq
 	if err := ctx.ShouldBindJSON(&req); err != nil {
-		ctx.JSON(http.StatusBadRequest, apierror.ErrorInvalidArguments(err))
+		badRequest(ctx, err)
 		return
 	}
 
-	c, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
-
-	res, code, err := s.usersClient.Refresh(c, req)
+	res, code, err := s.usersClient.Refresh(ctx, req)
 	if err != nil {
-		ctx.JSON(apierror.ErrorCode(code), apierror.ErrorResponse(err))
+		fail(ctx, code, err)
 		return
 	}
 	ctx.JSON(http.StatusOK, gin.H{
@@ -85,12 +73,9 @@ func (s *Server) refresh(ctx *gin.Context) {
 // carries no email, role or blocked state, so there is nothing here that varies
 // by who is asking.
 func (s *Server) getPublicProfile(ctx *gin.Context) {
-	c, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
-
-	res, code, err := s.usersClient.GetPublicProfile(c, ctx.Param("id"))
+	res, code, err := s.usersClient.GetPublicProfile(ctx, ctx.Param("id"))
 	if err != nil {
-		ctx.JSON(apierror.ErrorCode(code), apierror.ErrorResponse(err))
+		fail(ctx, code, err)
 		return
 	}
 	ctx.JSON(http.StatusOK, res.Profile)
@@ -99,33 +84,24 @@ func (s *Server) getPublicProfile(ctx *gin.Context) {
 func (s *Server) getUserById(ctx *gin.Context) {
 	var req model.IDReq
 	if err := ctx.ShouldBindUri(&req); err != nil {
-		ctx.JSON(http.StatusBadRequest, apierror.ErrorInvalidArguments(err))
+		badRequest(ctx, err)
 		return
 	}
 
-	c, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
-
-	res, code, err := s.usersClient.GetUserById(c, &req, model.AuthHeaders{})
+	res, code, err := s.usersClient.GetUserById(ctx, &req, model.AuthHeaders{})
 	if err != nil {
-		ctx.JSON(apierror.ErrorCode(code), apierror.ErrorResponse(err))
+		fail(ctx, code, err)
 		return
 	}
 	ctx.JSON(http.StatusOK, newUserResponse(res.User))
 }
 
 func (s *Server) GetMe(ctx *gin.Context) {
-	c, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
+	headers := authHeaders(ctx)
 
-	authPayload := ctx.MustGet(middleware.AuthorizationPayloadKey).(*string)
-	headers := model.AuthHeaders{
-		Token: *authPayload,
-	}
-
-	res, code, err := s.usersClient.GetMe(c, headers)
+	res, code, err := s.usersClient.GetMe(ctx, headers)
 	if err != nil {
-		ctx.JSON(apierror.ErrorCode(code), apierror.ErrorResponse(err))
+		fail(ctx, code, err)
 		return
 	}
 	ctx.JSON(http.StatusOK, newUserResponse(res.User))
@@ -133,17 +109,11 @@ func (s *Server) GetMe(ctx *gin.Context) {
 }
 
 func (s *Server) listUsers(ctx *gin.Context) {
-	c, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
+	headers := authHeaders(ctx)
 
-	authPayload := ctx.MustGet(middleware.AuthorizationPayloadKey).(*string)
-	headers := model.AuthHeaders{
-		Token: *authPayload,
-	}
-
-	res, code, err := s.usersClient.ListUsers(c, headers)
+	res, code, err := s.usersClient.ListUsers(ctx, headers)
 	if err != nil {
-		ctx.JSON(apierror.ErrorCode(code), apierror.ErrorResponse(err))
+		fail(ctx, code, err)
 		return
 	}
 	ctx.JSON(http.StatusOK, newUserResponses(res.Users))
@@ -152,7 +122,7 @@ func (s *Server) listUsers(ctx *gin.Context) {
 func (s *Server) setUserBlocked(ctx *gin.Context) {
 	var req model.SetUserBlockedReq
 	if err := ctx.ShouldBindUri(&req); err != nil {
-		ctx.JSON(http.StatusBadRequest, apierror.ErrorInvalidArguments(err))
+		badRequest(ctx, err)
 		return
 	}
 
@@ -160,17 +130,11 @@ func (s *Server) setUserBlocked(ctx *gin.Context) {
 	blockSegment := strings.TrimPrefix(ctx.Param("action"), "/")
 	req.IsBlocked = blockSegment == "block"
 
-	c, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
+	headers := authHeaders(ctx)
 
-	authPayload := ctx.MustGet(middleware.AuthorizationPayloadKey).(*string)
-	headers := model.AuthHeaders{
-		Token: *authPayload,
-	}
-
-	res, code, err := s.usersClient.SetUserBlocked(c, req, headers)
+	res, code, err := s.usersClient.SetUserBlocked(ctx, req, headers)
 	if err != nil {
-		ctx.JSON(apierror.ErrorCode(code), apierror.ErrorResponse(err))
+		fail(ctx, code, err)
 		return
 	}
 
@@ -184,21 +148,15 @@ func (s *Server) setUserBlocked(ctx *gin.Context) {
 func (s *Server) updateUser(ctx *gin.Context) {
 	var req model.UpdateUserReq
 	if err := ctx.ShouldBindJSON(&req); err != nil {
-		ctx.JSON(http.StatusBadRequest, apierror.ErrorInvalidArguments(err))
+		badRequest(ctx, err)
 		return
 	}
 
-	c, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
+	headers := authHeaders(ctx)
 
-	authPayload := ctx.MustGet(middleware.AuthorizationPayloadKey).(*string)
-	headers := model.AuthHeaders{
-		Token: *authPayload,
-	}
-
-	res, code, err := s.usersClient.UpdateUser(c, req, headers)
+	res, code, err := s.usersClient.UpdateUser(ctx, req, headers)
 	if err != nil {
-		ctx.JSON(apierror.ErrorCode(code), apierror.ErrorResponse(err))
+		fail(ctx, code, err)
 		return
 	}
 	ctx.JSON(http.StatusOK, newUserResponse(res.User))
@@ -243,30 +201,22 @@ func (s *Server) setUserAvatar(ctx *gin.Context) {
 			})
 			return
 		}
-		ctx.JSON(http.StatusBadRequest, apierror.ErrorInvalidArguments(err))
+		badRequest(ctx, err)
 		return
 	}
 
-	c, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
-
-	authPayload := ctx.MustGet(middleware.AuthorizationPayloadKey).(*string)
-	res, code, err := s.usersClient.SetUserAvatar(c, data, model.AuthHeaders{Token: *authPayload})
+	res, code, err := s.usersClient.SetUserAvatar(ctx, data, authHeaders(ctx))
 	if err != nil {
-		ctx.JSON(apierror.ErrorCode(code), apierror.ErrorResponse(err))
+		fail(ctx, code, err)
 		return
 	}
 	ctx.JSON(http.StatusOK, newUserResponse(res.User))
 }
 
 func (s *Server) removeUserAvatar(ctx *gin.Context) {
-	c, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
-
-	authPayload := ctx.MustGet(middleware.AuthorizationPayloadKey).(*string)
-	res, code, err := s.usersClient.RemoveUserAvatar(c, model.AuthHeaders{Token: *authPayload})
+	res, code, err := s.usersClient.RemoveUserAvatar(ctx, authHeaders(ctx))
 	if err != nil {
-		ctx.JSON(apierror.ErrorCode(code), apierror.ErrorResponse(err))
+		fail(ctx, code, err)
 		return
 	}
 	ctx.JSON(http.StatusOK, newUserResponse(res.User))
@@ -285,12 +235,9 @@ func (s *Server) removeUserAvatar(ctx *gin.Context) {
 // avatar is immutable once uploaded -- replacing it produces a new ETag, and
 // every client holding the old one revalidates and gets the new image.
 func (s *Server) getUserAvatar(ctx *gin.Context) {
-	c, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
-
-	res, code, err := s.usersClient.GetUserAvatar(c, ctx.Param("id"))
+	res, code, err := s.usersClient.GetUserAvatar(ctx, ctx.Param("id"))
 	if err != nil {
-		ctx.JSON(apierror.ErrorCode(code), apierror.ErrorResponse(err))
+		fail(ctx, code, err)
 		return
 	}
 

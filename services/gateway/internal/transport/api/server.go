@@ -17,6 +17,7 @@ import (
 	"github.com/koliader/tellmi-sdk/token"
 )
 
+// timeout bounds a whole request, backend calls included.
 var timeout = time.Second * 60
 
 // blockedCheckTimeout bounds the blocked-state lookup that runs on every
@@ -26,13 +27,10 @@ var blockedCheckTimeout = time.Second * 2
 type Server struct {
 	router      *gin.Engine
 	config      config.Config
-	usersClient users_client.Client
-	postsClient posts_client.Client
-	// usersClientRef is the same client as usersClient, kept as a pointer for
-	// the components that need to construct a client (the blocked resolver).
-	usersClientRef *users_client.Client
-	tokenMaker     token.Maker
-	middleware     *middleware.Middleware
+	usersClient *users_client.Client
+	postsClient *posts_client.Client
+	tokenMaker  token.Maker
+	middleware  *middleware.Middleware
 }
 
 func NewServer(config config.Config) (*Server, error) {
@@ -49,11 +47,10 @@ func NewServer(config config.Config) (*Server, error) {
 	}
 
 	server := Server{
-		config:         config,
-		usersClient:    *usersClient,
-		postsClient:    *postsClient,
-		usersClientRef: usersClient,
-		tokenMaker:     tokenMaker,
+		config:      config,
+		usersClient: usersClient,
+		postsClient: postsClient,
+		tokenMaker:  tokenMaker,
 	}
 	server.setupRouter()
 	return &server, nil
@@ -76,9 +73,11 @@ func (s *Server) setupRouter() {
 		AllowHeaders:     []string{"Content-Type", "Authorization", "Refresh-Token"},
 	})
 
-	router.Use(c, otelgin.Middleware("tellmi-gateway"), requestLogger())
+	// Every middleware that applies to all routes is attached here; the auth
+	// and admin checks are attached per group below.
+	router.Use(c, otelgin.Middleware("tellmi-gateway"), requestLogger(), requestTimeout(timeout))
 
-	m := middleware.NewMiddleware(s.tokenMaker, newBlockedResolver(s.usersClientRef))
+	m := middleware.NewMiddleware(s.tokenMaker, newBlockedResolver(s.usersClient))
 	s.middleware = m
 	authRoutes := router.Group("/").Use(m.AuthMiddleware())
 	adminRoutes := router.Group("/").Use(m.AdminMiddleware())
