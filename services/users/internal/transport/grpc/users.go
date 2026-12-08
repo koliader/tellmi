@@ -5,19 +5,36 @@ import (
 
 	apperr "github.com/koliader/tellmi-sdk/errors"
 	"github.com/koliader/tellmi-sdk/proto/pb"
+	users_service "github.com/koliader/tellmi-users/internal/service/users"
 	"github.com/koliader/tellmi-users/internal/transport/grpc/converter"
 )
 
 func (s *Server) Register(ctx context.Context, req *pb.RegisterReq) (*pb.AuthRes, error) {
-	return s.users_service.Register(ctx, req)
+	tokens, err := s.users_service.Register(ctx, users_service.RegisterParams{
+		Username: req.GetUsername(),
+		Password: req.GetPassword(),
+		Email:    req.GetEmail(),
+	})
+	if err != nil {
+		return nil, err
+	}
+	return converter.ConvertTokens(tokens), nil
 }
 
 func (s *Server) Login(ctx context.Context, req *pb.LoginReq) (*pb.AuthRes, error) {
-	return s.users_service.Login(ctx, req)
+	tokens, err := s.users_service.Login(ctx, req.GetUsername(), req.GetPassword())
+	if err != nil {
+		return nil, err
+	}
+	return converter.ConvertTokens(tokens), nil
 }
 
 func (s *Server) Refresh(ctx context.Context, req *pb.RefreshReq) (*pb.RefreshRes, error) {
-	return s.users_service.Refresh(ctx, req)
+	tokens, err := s.users_service.Refresh(ctx, req.GetRefreshToken())
+	if err != nil {
+		return nil, err
+	}
+	return &pb.RefreshRes{AccessToken: tokens.AccessToken, RefreshToken: tokens.RefreshToken}, nil
 }
 
 // GetPublicProfile takes no token. A profile is public: the posts it lists are
@@ -29,11 +46,11 @@ func (s *Server) Refresh(ctx context.Context, req *pb.RefreshReq) (*pb.RefreshRe
 // asking. The response type carries no address, no role and no blocked state, so
 // there is nothing here that could be anyone's but the member's own.
 func (s *Server) GetPublicProfile(ctx context.Context, req *pb.IdReq) (*pb.PublicProfileRes, error) {
-	profile, err := s.users_service.GetPublicProfile(ctx, req)
+	profile, err := s.users_service.GetPublicProfile(ctx, req.GetId())
 	if err != nil {
 		return nil, err
 	}
-	return &pb.PublicProfileRes{Profile: profile}, nil
+	return &pb.PublicProfileRes{Profile: converter.ConvertPublicProfile(profile)}, nil
 }
 
 func (s *Server) GetUserById(ctx context.Context, req *pb.IdReq) (*pb.UserRes, error) {
@@ -42,7 +59,7 @@ func (s *Server) GetUserById(ctx context.Context, req *pb.IdReq) (*pb.UserRes, e
 		return nil, apperr.New(apperr.Unauthenticated, "error to authorize admin: %v", err)
 	}
 
-	user, err := s.users_service.GetUserById(ctx, req)
+	user, err := s.users_service.GetUserById(ctx, req.GetId())
 	if err != nil {
 		return nil, err
 	}
@@ -81,7 +98,7 @@ func (s *Server) SetUserBlocked(ctx context.Context, req *pb.SetUserBlockedReq) 
 		return nil, apperr.New(apperr.Unauthenticated, "error to authorize user: %v", err)
 	}
 
-	user, err := s.users_service.SetUserBlocked(ctx, req, payload)
+	user, err := s.users_service.SetUserBlocked(ctx, req.GetId(), req.GetIsBlocked(), payload)
 	if err != nil {
 		return nil, err
 	}
@@ -94,7 +111,11 @@ func (s *Server) UpdateUser(ctx context.Context, req *pb.UpdateUserReq) (*pb.Use
 		return nil, apperr.New(apperr.Unauthenticated, "error to authorize user: %v", err)
 	}
 
-	user, err := s.users_service.UpdateUser(ctx, req, payload)
+	user, err := s.users_service.UpdateUser(ctx, users_service.UpdateProfileParams{
+		Username: req.GetUsername(),
+		Email:    req.GetEmail(),
+		Bio:      req.GetBio(),
+	}, payload)
 	if err != nil {
 		return nil, err
 	}
@@ -107,7 +128,7 @@ func (s *Server) SetUserAvatar(ctx context.Context, req *pb.SetUserAvatarReq) (*
 		return nil, apperr.New(apperr.Unauthenticated, "error to authorize user: %v", err)
 	}
 
-	user, err := s.users_service.SetUserAvatar(ctx, req, payload)
+	user, err := s.users_service.SetUserAvatar(ctx, req.GetData(), payload)
 	if err != nil {
 		return nil, err
 	}
@@ -136,5 +157,5 @@ func (s *Server) GetUserAvatar(ctx context.Context, req *pb.IdReq) (*pb.AvatarRe
 	if err != nil {
 		return nil, err
 	}
-	return avatar, nil
+	return converter.ConvertAvatar(avatar), nil
 }

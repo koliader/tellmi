@@ -11,13 +11,12 @@ import (
 	apperr "github.com/koliader/tellmi-sdk/errors"
 	errdb "github.com/koliader/tellmi-sdk/errors/db"
 	"github.com/koliader/tellmi-sdk/otel"
-	pb "github.com/koliader/tellmi-sdk/proto/pb"
 	"github.com/koliader/tellmi-sdk/rabbitmq"
 	"github.com/koliader/tellmi-users/internal/service/password"
 	db_store "github.com/koliader/tellmi-users/internal/store/db/sqlc"
 )
 
-func (s *Service) createTokenPair(ctx context.Context, q *db_store.Queries, user db_store.User) (*tokenPair, error) {
+func (s *Service) createTokenPair(ctx context.Context, q *db_store.Queries, user db_store.User) (*Tokens, error) {
 	accessToken, err := s.tokenMaker.CreateToken(user.ID, user.Role, s.accessTokenDuration)
 	if err != nil {
 		return nil, apperr.New(apperr.Internal, "error to generate access token: %v", err)
@@ -37,29 +36,29 @@ func (s *Service) createTokenPair(ctx context.Context, q *db_store.Queries, user
 		return nil, apperr.New(apperr.Internal, "error to save refresh token: %v", err)
 	}
 
-	return &tokenPair{accessToken: accessToken, refreshToken: refreshToken}, nil
+	return &Tokens{AccessToken: accessToken, RefreshToken: refreshToken}, nil
 }
 
-func (s *Service) Register(ctx context.Context, req *pb.RegisterReq) (*pb.AuthRes, error) {
-	hashPassword, err := password.HashPassword(ctx, req.GetPassword())
+func (s *Service) Register(ctx context.Context, req RegisterParams) (*Tokens, error) {
+	hashPassword, err := password.HashPassword(ctx, req.Password)
 	if err != nil {
 		return nil, apperr.New(apperr.Internal, "error to hash password: %v", err)
 	}
 
 	arg := db_store.CreateUserParams{
 		Password: hashPassword,
-		Username: req.GetUsername(),
+		Username: req.Username,
 	}
 
 	// Email is optional: accounts created before it was collected have none,
 	// so an empty value is stored as NULL rather than "".
-	if email := req.GetEmail(); email != "" {
+	if email := req.Email; email != "" {
 		arg.Email = stringPtr(email)
 	}
 
 	var (
 		user   db_store.User
-		tokens *tokenPair
+		tokens *Tokens
 	)
 
 	err = s.store.ExecTx(ctx, func(q *db_store.Queries) error {
@@ -97,14 +96,11 @@ func (s *Service) Register(ctx context.Context, req *pb.RegisterReq) (*pb.AuthRe
 		return nil, apperr.New(apperr.Internal, "error to create a user: %v", err)
 	}
 
-	return &pb.AuthRes{
-		AccessToken:  tokens.accessToken,
-		RefreshToken: tokens.refreshToken,
-	}, nil
+	return tokens, nil
 }
 
-func (s *Service) Login(ctx context.Context, req *pb.LoginReq) (*pb.AuthRes, error) {
-	user, err := s.store.GetUserByUsername(ctx, req.GetUsername())
+func (s *Service) Login(ctx context.Context, username, plainPassword string) (*Tokens, error) {
+	user, err := s.store.GetUserByUsername(ctx, username)
 	if err != nil {
 		if err == pgx.ErrNoRows {
 			return nil, apperr.AuthError(fmt.Errorf("%v", authError))
@@ -112,7 +108,7 @@ func (s *Service) Login(ctx context.Context, req *pb.LoginReq) (*pb.AuthRes, err
 		return nil, apperr.New(apperr.Internal, "error to get user: %v", err)
 	}
 
-	err = password.CheckPassword(ctx, user.Password, req.GetPassword())
+	err = password.CheckPassword(ctx, user.Password, plainPassword)
 	if err != nil {
 		return nil, apperr.AuthError(fmt.Errorf("%v", authError))
 	}
@@ -138,10 +134,10 @@ func (s *Service) Login(ctx context.Context, req *pb.LoginReq) (*pb.AuthRes, err
 	// 		if err := s.store.UpdatePassword(context.Background(), userID, rehashed); err != nil {
 	// 			log.Warn().Err(err).Str("user_id", userID.String()).Msg("failed to persist re-hashed password on login")
 	// 		}
-	// 	}(user.ID, req.GetPassword())
+	// 	}(user.ID, plainPassword)
 	// }
 
-	var tokens *tokenPair
+	var tokens *Tokens
 	err = s.store.ExecTx(ctx, func(q *db_store.Queries) error {
 		tokens, err = s.createTokenPair(ctx, q, user)
 		return err
@@ -153,19 +149,16 @@ func (s *Service) Login(ctx context.Context, req *pb.LoginReq) (*pb.AuthRes, err
 		return nil, apperr.New(apperr.Internal, "error to generate tokens: %v", err)
 	}
 
-	return &pb.AuthRes{
-		AccessToken:  tokens.accessToken,
-		RefreshToken: tokens.refreshToken,
-	}, nil
+	return tokens, nil
 }
 
-func (s *Service) Refresh(ctx context.Context, req *pb.RefreshReq) (*pb.RefreshRes, error) {
-	refreshPayload, err := s.tokenMaker.VerifyToken(req.GetRefreshToken())
+func (s *Service) Refresh(ctx context.Context, refreshToken string) (*Tokens, error) {
+	refreshPayload, err := s.tokenMaker.VerifyToken(refreshToken)
 	if err != nil {
 		return nil, apperr.AuthError(fmt.Errorf("invalid refresh token"))
 	}
 
-	refreshToken, err := s.store.GetRefreshToken(ctx, req.GetRefreshToken())
+	stored, err := s.store.GetRefreshToken(ctx, refreshToken)
 	if err != nil {
 		if err == pgx.ErrNoRows {
 			return nil, apperr.AuthError(fmt.Errorf("refresh token not found"))
@@ -173,8 +166,8 @@ func (s *Service) Refresh(ctx context.Context, req *pb.RefreshReq) (*pb.RefreshR
 		return nil, apperr.New(apperr.Internal, "error to get refresh token: %v", err)
 	}
 
-	if time.Now().After(refreshToken.ExpiresAt) {
-		s.store.DeleteRefreshToken(ctx, req.GetRefreshToken())
+	if time.Now().After(stored.ExpiresAt) {
+		s.store.DeleteRefreshToken(ctx, refreshToken)
 		return nil, apperr.AuthError(fmt.Errorf("refresh token expired"))
 	}
 
@@ -195,9 +188,9 @@ func (s *Service) Refresh(ctx context.Context, req *pb.RefreshReq) (*pb.RefreshR
 		)
 	}
 
-	var tokens *tokenPair
+	var tokens *Tokens
 	err = s.store.ExecTx(ctx, func(q *db_store.Queries) error {
-		if err := q.DeleteRefreshToken(ctx, req.GetRefreshToken()); err != nil {
+		if err := q.DeleteRefreshToken(ctx, refreshToken); err != nil {
 			return err
 		}
 		tokens, err = s.createTokenPair(ctx, q, user)
@@ -210,8 +203,5 @@ func (s *Service) Refresh(ctx context.Context, req *pb.RefreshReq) (*pb.RefreshR
 		return nil, apperr.New(apperr.Internal, "error to refresh tokens: %v", err)
 	}
 
-	return &pb.RefreshRes{
-		AccessToken:  tokens.accessToken,
-		RefreshToken: tokens.refreshToken,
-	}, nil
+	return tokens, nil
 }

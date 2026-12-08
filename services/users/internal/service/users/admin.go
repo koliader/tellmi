@@ -9,14 +9,13 @@ import (
 
 	apperr "github.com/koliader/tellmi-sdk/errors"
 	errdb "github.com/koliader/tellmi-sdk/errors/db"
-	pb "github.com/koliader/tellmi-sdk/proto/pb"
 	"github.com/koliader/tellmi-sdk/token"
 	db_store "github.com/koliader/tellmi-users/internal/store/db/sqlc"
 	"github.com/rs/zerolog/log"
 )
 
-func (s *Service) GetUserById(ctx context.Context, req *pb.IdReq) (*db_store.User, error) {
-	id, err := uuid.Parse(req.GetId())
+func (s *Service) GetUserById(ctx context.Context, rawID string) (*db_store.User, error) {
+	id, err := uuid.Parse(rawID)
 	if err != nil {
 		return nil, apperr.New(apperr.InvalidArgument, "invalid UUID")
 	}
@@ -46,16 +45,17 @@ func (s *Service) ListUsers(ctx context.Context) (*[]db_store.User, error) {
 // access token expires.
 func (s *Service) SetUserBlocked(
 	ctx context.Context,
-	req *pb.SetUserBlockedReq,
+	rawID string,
+	isBlocked bool,
 	payload *token.Payload,
 ) (*db_store.User, error) {
-	id, err := uuid.Parse(req.GetId())
+	id, err := uuid.Parse(rawID)
 	if err != nil {
 		return nil, apperr.New(apperr.InvalidArgument, "invalid user id")
 	}
 
 	// An admin must not be able to lock themselves out of the dashboard.
-	if id == payload.ID && req.GetIsBlocked() {
+	if id == payload.ID && isBlocked {
 		return nil, apperr.New(
 			apperr.InvalidArgument,
 			"you cannot block your own account",
@@ -69,14 +69,14 @@ func (s *Service) SetUserBlocked(
 	err = s.store.ExecTx(ctx, func(q *db_store.Queries) error {
 		updated, err := q.SetUserBlocked(ctx, db_store.SetUserBlockedParams{
 			ID:        id,
-			IsBlocked: req.GetIsBlocked(),
+			IsBlocked: isBlocked,
 		})
 		if err != nil {
 			return err
 		}
 		updatedUser = updated
 
-		if req.GetIsBlocked() {
+		if isBlocked {
 			affected, err := q.DeleteRefreshTokensByUserId(ctx, id)
 			if err != nil {
 				return err
@@ -101,7 +101,7 @@ func (s *Service) SetUserBlocked(
 
 	log.Info().
 		Str("user_id", id.String()).
-		Bool("is_blocked", req.GetIsBlocked()).
+		Bool("is_blocked", isBlocked).
 		Int("revoked_sessions", revokedTokens).
 		Msg("user blocked state changed")
 

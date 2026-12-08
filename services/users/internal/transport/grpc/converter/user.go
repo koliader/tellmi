@@ -2,6 +2,7 @@ package converter
 
 import (
 	"github.com/koliader/tellmi-sdk/proto/pb"
+	users_service "github.com/koliader/tellmi-users/internal/service/users"
 	db "github.com/koliader/tellmi-users/internal/store/db/sqlc"
 )
 
@@ -39,6 +40,32 @@ func ConvertUsers(users []db.User) []*pb.User {
 	converted := make([]*pb.User, 0, len(users))
 	for _, user := range users {
 		converted = append(converted, ConvertUser(user))
+	}
+	return converted
+}
+
+func ConvertTokens(tokens *users_service.Tokens) *pb.AuthRes {
+	return &pb.AuthRes{AccessToken: tokens.AccessToken, RefreshToken: tokens.RefreshToken}
+}
+
+func ConvertPublicProfile(profile *users_service.PublicProfile) *pb.PublicProfile {
+	converted := &pb.PublicProfile{
+		Id:        profile.ID.String(),
+		Username:  profile.Username,
+		Bio:       profile.Bio,
+		CreatedAt: profile.CreatedAt.UnixMilli(),
+		HasAvatar: profile.HasAvatar,
+	}
+	if profile.AvatarUpdatedAt != nil {
+		converted.AvatarUpdatedAt = profile.AvatarUpdatedAt.UnixMilli()
+	}
+	return converted
+}
+
+func ConvertAvatar(avatar *users_service.Avatar) *pb.AvatarRes {
+	converted := &pb.AvatarRes{Data: avatar.Data}
+	if avatar.UpdatedAt != nil {
+		converted.UpdatedAt = avatar.UpdatedAt.UnixMilli()
 	}
 	return converted
 }

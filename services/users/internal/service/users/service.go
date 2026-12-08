@@ -1,8 +1,10 @@
 package users_service
 
 import (
+	"context"
 	"time"
 
+	"github.com/google/uuid"
 	errdb "github.com/koliader/tellmi-sdk/errors/db"
 	"github.com/koliader/tellmi-sdk/token"
 	db "github.com/koliader/tellmi-users/internal/store/db/sqlc"
@@ -37,9 +39,41 @@ const (
 	minAvatarBytes = 64
 )
 
-type tokenPair struct {
-	accessToken  string
-	refreshToken string
+// Tokens is a fresh access and refresh token pair.
+type Tokens struct {
+	AccessToken  string
+	RefreshToken string
+}
+
+// RegisterParams is a new account. Email is optional.
+type RegisterParams struct {
+	Username string
+	Password string
+	Email    string
+}
+
+// UpdateProfileParams is the complete desired state of a member's editable
+// profile; an empty optional field clears it.
+type UpdateProfileParams struct {
+	Username string
+	Email    string
+	Bio      string
+}
+
+// PublicProfile is what anyone may see about a member.
+type PublicProfile struct {
+	ID              uuid.UUID
+	Username        string
+	Bio             string
+	CreatedAt       time.Time
+	HasAvatar       bool
+	AvatarUpdatedAt *time.Time
+}
+
+// Avatar is a member's picture; Data is empty when they have none.
+type Avatar struct {
+	Data      []byte
+	UpdatedAt *time.Time
 }
 
 func stringPtr(s string) *string {
@@ -63,13 +97,25 @@ func conflictMessage(err error) string {
 	return alreadyExists
 }
 
+// Store is the slice of the database the users service uses. Writes that
+// must commit together go through ExecTx.
+type Store interface {
+	ExecTx(ctx context.Context, fn func(q *db.Queries) error) error
+	GetUserByUsername(ctx context.Context, username string) (db.User, error)
+	GetUserById(ctx context.Context, id uuid.UUID) (db.User, error)
+	ListUsers(ctx context.Context) ([]db.User, error)
+	GetUserAvatar(ctx context.Context, id uuid.UUID) (db.GetUserAvatarRow, error)
+	GetRefreshToken(ctx context.Context, token string) (db.RefreshToken, error)
+	DeleteRefreshToken(ctx context.Context, token string) error
+}
+
 type Service struct {
 	tokenMaker           token.Maker
 	accessTokenDuration  time.Duration
 	refreshTokenDuration time.Duration
-	store                db.Store
+	store                Store
 }
 
-func NewService(tokenMaker token.Maker, accessDuration, refreshDuration time.Duration, store db.Store) (*Service, error) {
+func NewService(tokenMaker token.Maker, accessDuration, refreshDuration time.Duration, store Store) (*Service, error) {
 	return &Service{tokenMaker, accessDuration, refreshDuration, store}, nil
 }

@@ -11,7 +11,6 @@ import (
 
 	apperr "github.com/koliader/tellmi-sdk/errors"
 	errdb "github.com/koliader/tellmi-sdk/errors/db"
-	pb "github.com/koliader/tellmi-sdk/proto/pb"
 	"github.com/koliader/tellmi-sdk/token"
 	db_store "github.com/koliader/tellmi-users/internal/store/db/sqlc"
 )
@@ -54,8 +53,8 @@ func detectImageContentType(data []byte) (string, bool) {
 // present in the return value at all. Reusing db_store.User here and dropping
 // fields at the edge would keep an address one careless change away from being
 // served to anyone who asks.
-func (s *Service) GetPublicProfile(ctx context.Context, req *pb.IdReq) (*pb.PublicProfile, error) {
-	id, err := uuid.Parse(req.GetId())
+func (s *Service) GetPublicProfile(ctx context.Context, rawID string) (*PublicProfile, error) {
+	id, err := uuid.Parse(rawID)
 	if err != nil {
 		return nil, apperr.New(apperr.InvalidArgument, "invalid UUID")
 	}
@@ -71,17 +70,18 @@ func (s *Service) GetPublicProfile(ctx context.Context, req *pb.IdReq) (*pb.Publ
 		return nil, apperr.New(apperr.Internal, "error to get user: %v", err)
 	}
 
-	profile := &pb.PublicProfile{
-		Id:        user.ID.String(),
+	profile := &PublicProfile{
+		ID:        user.ID,
 		Username:  user.Username,
-		CreatedAt: user.CreatedAt.UnixMilli(),
+		CreatedAt: user.CreatedAt,
 		HasAvatar: user.Avatar != nil,
 	}
 	if user.Bio != nil {
 		profile.Bio = *user.Bio
 	}
 	if user.AvatarUpdatedAt.Valid {
-		profile.AvatarUpdatedAt = user.AvatarUpdatedAt.Time.UnixMilli()
+		at := user.AvatarUpdatedAt.Time
+		profile.AvatarUpdatedAt = &at
 	}
 	return profile, nil
 }
@@ -108,14 +108,14 @@ func (s *Service) GetMe(ctx context.Context, payload *token.Payload) (*db_store.
 // Returns AlreadyExists with a field-specific message when the username or the
 // email is already in use. The two are separated because the member's next
 // action differs: one is a rename, the other is a different address.
-func (s *Service) UpdateUser(ctx context.Context, req *pb.UpdateUserReq, payload *token.Payload) (*db_store.User, error) {
-	username := strings.TrimSpace(req.GetUsername())
+func (s *Service) UpdateUser(ctx context.Context, req UpdateProfileParams, payload *token.Payload) (*db_store.User, error) {
+	username := strings.TrimSpace(req.Username)
 	if len(username) < 3 || len(username) > 32 {
 		return nil, apperr.New(apperr.InvalidArgument,
 			"username must be between 3 and 32 characters")
 	}
 
-	bio := strings.TrimSpace(req.GetBio())
+	bio := strings.TrimSpace(req.Bio)
 	if len([]rune(bio)) > maxBioLength {
 		// Counted in runes, not bytes: a bio of 200 emoji is 800 bytes but reads
 		// as 200 characters, and rejecting it against a character limit the
@@ -139,7 +139,7 @@ func (s *Service) UpdateUser(ctx context.Context, req *pb.UpdateUserReq, payload
 	arg := db_store.UpdateUserProfileParams{
 		ID:       payload.ID,
 		Username: username,
-		Email:    normaliseOptional(req.GetEmail()),
+		Email:    normaliseOptional(req.Email),
 		Bio:      normaliseOptional(bio),
 	}
 
@@ -184,8 +184,7 @@ func (s *Service) UpdateUser(ctx context.Context, req *pb.UpdateUserReq, payload
 // The checks are here rather than only in the gateway because the gRPC method is
 // reachable directly, and a second caller that skipped the client-side
 // validation would otherwise be able to store an unbounded or non-image blob.
-func (s *Service) SetUserAvatar(ctx context.Context, req *pb.SetUserAvatarReq, payload *token.Payload) (*db_store.User, error) {
-	data := req.GetData()
+func (s *Service) SetUserAvatar(ctx context.Context, data []byte, payload *token.Payload) (*db_store.User, error) {
 	if len(data) < minAvatarBytes {
 		return nil, apperr.New(apperr.InvalidArgument, "avatar image is empty or truncated")
 	}
@@ -258,7 +257,7 @@ func (s *Service) RemoveUserAvatar(ctx context.Context, payload *token.Payload) 
 // A member with no avatar is not an error: it returns an empty payload, so the
 // caller renders initials instead of treating a blank avatar as a failure. Only
 // an id that matches no member at all is NotFound.
-func (s *Service) GetUserAvatar(ctx context.Context, id string) (*pb.AvatarRes, error) {
+func (s *Service) GetUserAvatar(ctx context.Context, id string) (*Avatar, error) {
 	userID, err := uuid.Parse(id)
 	if err != nil {
 		// A malformed id is a client bug, and reporting it as "no such user"
@@ -274,12 +273,13 @@ func (s *Service) GetUserAvatar(ctx context.Context, id string) (*pb.AvatarRes, 
 		return nil, apperr.New(apperr.Internal, "error to get avatar: %v", err)
 	}
 
-	res := &pb.AvatarRes{}
+	res := &Avatar{}
 	if row.Avatar != nil {
 		res.Data = row.Avatar
 	}
 	if row.AvatarUpdatedAt.Valid {
-		res.UpdatedAt = row.AvatarUpdatedAt.Time.UnixMilli()
+		at := row.AvatarUpdatedAt.Time
+		res.UpdatedAt = &at
 	}
 	return res, nil
 }
