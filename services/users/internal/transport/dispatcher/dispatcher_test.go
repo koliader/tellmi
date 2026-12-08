@@ -57,7 +57,7 @@ var (
 
 func TestMain(m *testing.M) {
 	var cfg testConfig
-	err := config.LoadConfig("../..", &cfg)
+	err := config.LoadConfig("../../..", &cfg)
 	if err != nil {
 		panic(err)
 	}
