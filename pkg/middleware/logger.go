@@ -1,17 +1,16 @@
-package logger
+package middleware
 
 import (
 	"context"
-	"net/http"
 	"time"
 
 	"github.com/rs/zerolog/log"
-
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
 
+// GrpcLogger logs every unary call with its method, status and duration.
 func GrpcLogger(
 	ctx context.Context,
 	req any,
@@ -36,20 +35,4 @@ func GrpcLogger(
 		Dur("duration", duration).
 		Msg("received a gRPC req")
 	return res, err
-}
-
-func HttpLogger(handler http.Handler) http.Handler {
-	return http.HandlerFunc(func(res http.ResponseWriter, req *http.Request) {
-		startTime := time.Now()
-		handler.ServeHTTP(res, req)
-		duration := time.Since(startTime)
-
-		logger := log.Info()
-
-		logger.Str("protocol", "http").
-			Str("method", req.Method).
-			Str("path", req.RequestURI).
-			Dur("duration", duration).
-			Msg("received a HTTP req")
-	})
 }
