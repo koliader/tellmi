@@ -11,7 +11,7 @@ type Config struct {
 	Environment         string `mapstructure:"ENVIRONMENT"`
 }
 
-func LoadConfig(path string) (Config, error) {
+func Load(path string) (Config, error) {
 	var cfg Config
 	err := sdkconfig.Load(path, &cfg)
 	return cfg, err

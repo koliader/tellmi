@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"time"
@@ -124,6 +125,29 @@ func (s *Server) setupRouter() {
 	s.router = router
 }
 
-func (s *Server) Start(address string) error {
-	return s.router.Run(address)
+// shutdownTimeout is how long in-flight requests get to finish once the
+// process is asked to stop. It is longer than nothing and shorter than the
+// grace period an orchestrator gives before killing the process.
+const shutdownTimeout = 20 * time.Second
+
+// Serve answers HTTP on address until ctx is cancelled, then stops accepting
+// connections and waits for in-flight requests to finish.
+func (s *Server) Serve(ctx context.Context, address string) error {
+	srv := &http.Server{Addr: address, Handler: s.router}
+
+	errs := make(chan error, 1)
+	go func() { errs <- srv.ListenAndServe() }()
+
+	select {
+	case err := <-errs:
+		return err
+	case <-ctx.Done():
+	}
+
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+	defer cancel()
+	if err := srv.Shutdown(shutdownCtx); err != nil {
+		return fmt.Errorf("graceful shutdown: %w", err)
+	}
+	return nil
 }
