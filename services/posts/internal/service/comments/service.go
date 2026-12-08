@@ -1,35 +1,36 @@
 package comments_service
 
 import (
-	"github.com/koliader/tellmi-posts/internal/config"
-	posts_service "github.com/koliader/tellmi-posts/internal/service/posts"
-	users_service "github.com/koliader/tellmi-posts/internal/service/users"
+	"context"
+
+	"github.com/jackc/pgx/v5/pgtype"
 	db "github.com/koliader/tellmi-posts/internal/store/db/sqlc"
-	redisclient "github.com/koliader/tellmi-posts/internal/store/redis"
 )
 
-type Service struct {
-	store         db.Store
-	config        config.Config
-	users_service *users_service.Service
-	// postsCache is used to drop the cached copy of a post whenever its
-	// comment count changes, since the cached PostRow carries commentsCount.
-	postsCache *posts_service.PostsCache
+// Store is the slice of the database the comments service uses.
+type Store interface {
+	CountCommentsByUser(ctx context.Context, userID pgtype.UUID) (int64, error)
+	CreateComment(ctx context.Context, arg db.CreateCommentParams) (db.Comment, error)
+	DeleteComment(ctx context.Context, id int64) error
+	EditComment(ctx context.Context, arg db.EditCommentParams) (db.Comment, error)
+	GetComment(ctx context.Context, id int64) (db.Comment, error)
+	ListCommentsByPost(ctx context.Context, postID int64) ([]db.ListCommentsByPostRow, error)
+	ListCommentsByUser(ctx context.Context, arg db.ListCommentsByUserParams) ([]db.ListCommentsByUserRow, error)
 }
 
-func NewService(
-	store db.Store,
-	config config.Config,
-	redis *redisclient.Client,
-) *Service {
-	postsCache := posts_service.NewPostsCache(redis)
-	// Same reasoning as the posts service: the users service needs the cache to
-	// invalidate a renamed member's posts, so it gets a real one, not nil.
-	usersService := users_service.NewService(store, config, postsCache)
-	return &Service{
-		store:         store,
-		config:        config,
-		users_service: usersService,
-		postsCache:    postsCache,
-	}
+// PostsCache is the part of the posts cache a comment reaches: a cached
+// PostRow carries commentsCount.
+type PostsCache interface {
+	DeleteByID(ctx context.Context, id int64) error
+}
+
+type Service struct {
+	store Store
+	// postsCache is used to drop the cached copy of a post whenever its
+	// comment count changes, since the cached PostRow carries commentsCount.
+	postsCache PostsCache
+}
+
+func NewService(store Store, postsCache PostsCache) *Service {
+	return &Service{store: store, postsCache: postsCache}
 }

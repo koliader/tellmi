@@ -1,4 +1,4 @@
-package posts_service
+package cache
 
 import (
 	"context"
@@ -16,7 +16,7 @@ import (
 // order (index 0 = newest). It has no TTL: entries only change through
 // explicit operations below, so the key stays visible in Redis and never
 // requires a cache fill on a hot read.
-const feedDepth = 300
+const FeedDepth = 300
 
 // The version suffix lets the cached shape be rotated without flushing
 // Redis: entries written by an older PostRow are missing createdAt,
@@ -47,7 +47,7 @@ func postByIDKey(id int64) string {
 // Feed
 
 // GetFeed returns the posts in the feed window [offset, offset+limit).
-// found is false when the feed is not yet populated to feedDepth or the
+// found is false when the feed is not yet populated to FeedDepth or the
 // requested window falls outside it, in which case the caller should refill
 // the feed from PostgreSQL.
 func (c *PostsCache) GetFeed(
@@ -60,9 +60,9 @@ func (c *PostsCache) GetFeed(
 		return nil, false, fmt.Errorf("get feed length: %w", err)
 	}
 
-	// A partially populated feed (fewer than feedDepth entries) may be missing
+	// A partially populated feed (fewer than FeedDepth entries) may be missing
 	// posts that exist in PostgreSQL, so treat it as a miss and refill.
-	if n < feedDepth || int64(offset+limit) > n {
+	if n < FeedDepth || int64(offset+limit) > n {
 		return nil, false, nil
 	}
 
@@ -117,7 +117,7 @@ func (c *PostsCache) SetFeed(
 }
 
 // PrependPost atomically pushes a newly created post to the head of the feed
-// and trims it back to feedDepth, so it is immediately visible in the list
+// and trims it back to FeedDepth, so it is immediately visible in the list
 // with no delay and no cache invalidation.
 func (c *PostsCache) PrependPost(
 	ctx context.Context,
@@ -132,7 +132,7 @@ func (c *PostsCache) PrependPost(
 		return fmt.Errorf("prepend post to feed: %w", err)
 	}
 
-	if err := c.redis.LTrim(ctx, feedKey, 0, feedDepth-1); err != nil {
+	if err := c.redis.LTrim(ctx, feedKey, 0, FeedDepth-1); err != nil {
 		return fmt.Errorf("trim feed: %w", err)
 	}
 

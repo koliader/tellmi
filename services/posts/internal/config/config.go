@@ -15,7 +15,7 @@ type Config struct {
 	RedisDBNumber int    `mapstructure:"REDIS_DB_NUMBER" config:"optional"`
 }
 
-func LoadConfig(path string) (Config, error) {
+func Load(path string) (Config, error) {
 	var cfg Config
 	err := sdkconfig.Load(path, &cfg)
 	return cfg, err

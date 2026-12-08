@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 
+	db "github.com/koliader/tellmi-posts/internal/store/db/sqlc"
+
 	sdkrabbitmq "github.com/koliader/tellmi-sdk/rabbitmq"
 	"github.com/rs/zerolog/log"
 	"google.golang.org/grpc/codes"
@@ -47,6 +49,49 @@ func ConsumeUserCreated(ctx context.Context, client *sdkrabbitmq.Client, handler
 			return classify(err)
 		}
 		log.Info().Ctx(ctx).Msg("user created event processed in posts successfully")
+		return nil
+	})
+}
+
+// UsersService applies user events to the posts service's copy of each member.
+type UsersService interface {
+	CreateUser(ctx context.Context, req *sdkrabbitmq.UserCreated) (*db.User, error)
+	UpdateUser(ctx context.Context, req *sdkrabbitmq.UserUpdated) (*db.User, error)
+}
+
+// Consumer feeds the users service's events into the posts service.
+type Consumer struct {
+	client *sdkrabbitmq.Client
+	users  UsersService
+}
+
+func NewConsumer(client *sdkrabbitmq.Client, users UsersService) *Consumer {
+	return &Consumer{client: client, users: users}
+}
+
+func (c *Consumer) ConsumeUserUpdated(ctx context.Context) error {
+	return ConsumeUpdateUser(ctx, c.client, func(ctx context.Context, req sdkrabbitmq.UserUpdated) error {
+		log.Info().Msgf("received update user: %s -> %s", req.ID, req.NewUsername)
+		user, err := c.users.UpdateUser(ctx, &req)
+		if err != nil {
+			log.Info().Msgf("error to update user: %v", err)
+			return err
+		}
+		log.Info().Msgf("user updated: %v:%s", user.ID, user.Username)
+		return nil
+	})
+}
+
+func (c *Consumer) ConsumeUserCreated(ctx context.Context) error {
+	return ConsumeUserCreated(ctx, c.client, func(ctx context.Context, req sdkrabbitmq.UserCreated) error {
+		log.Info().Msgf("received user created: id=%s username=%s", req.ID, req.Username)
+		user, err := c.users.CreateUser(ctx, &req)
+		if err != nil {
+			log.Info().Msgf("error to create user: %v", err)
+			return err
+		}
+
+		log.Info().Msgf("user created: username=%s id=%v", user.Username, user.ID)
 		return nil
 	})
 }

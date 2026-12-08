@@ -7,6 +7,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/koliader/tellmi-posts/internal/store/cache"
 	db "github.com/koliader/tellmi-posts/internal/store/db/sqlc"
 	"github.com/koliader/tellmi-posts/internal/transport/grpc/converter"
 	errdb "github.com/koliader/tellmi-sdk/errors/db"
@@ -146,7 +147,7 @@ func (s *Service) ListPosts(
 
 	if isCacheableFeed(req) {
 		// 1. Windows inside the cached feed are served straight from Redis.
-		if int(params.PageOffset)+int(params.PageLimit) <= feedDepth {
+		if int(params.PageOffset)+int(params.PageLimit) <= cache.FeedDepth {
 			cachedPosts, found, err := s.postsCache.GetFeed(
 				ctx,
 				int(params.PageLimit),
@@ -169,7 +170,7 @@ func (s *Service) ListPosts(
 		dbPosts, err := s.store.ListPosts(ctx, db.ListPostsParams{
 			SortOrder:  sortNewest,
 			PageOffset: 0,
-			PageLimit:  feedDepth,
+			PageLimit:  cache.FeedDepth,
 		})
 		if err != nil {
 			return nil, errsvc.ErrorResponse(
