@@ -1,0 +1,736 @@
+[
+  {
+    "name": "register: empty object",
+    "status": 400,
+    "body": {
+      "error": "username is required"
+    }
+  },
+  {
+    "name": "register: short username",
+    "status": 400,
+    "body": {
+      "error": "username must be at least 3 characters"
+    }
+  },
+  {
+    "name": "register: bad email",
+    "status": 400,
+    "body": {
+      "error": "That does not look like an email address"
+    }
+  },
+  {
+    "name": "register: alice",
+    "status": 200,
+    "body": {
+      "accessToken": "<token>",
+      "refreshToken": "<token>"
+    }
+  },
+  {
+    "name": "register: duplicate username",
+    "status": 400,
+    "body": {
+      "error": "user with this username already exists"
+    }
+  },
+  {
+    "name": "register: duplicate email",
+    "status": 400,
+    "body": {
+      "error": "an account already uses this email address"
+    }
+  },
+  {
+    "name": "register: bob",
+    "status": 200,
+    "body": {
+      "accessToken": "<token>",
+      "refreshToken": "<token>"
+    }
+  },
+  {
+    "name": "login: wrong password",
+    "status": 401,
+    "body": {
+      "error": "authentication error: invalid login or password"
+    }
+  },
+  {
+    "name": "login: unknown user",
+    "status": 401,
+    "body": {
+      "error": "authentication error: invalid login or password"
+    }
+  },
+  {
+    "name": "login: alice",
+    "status": 200,
+    "body": {
+      "accessToken": "<token>",
+      "refreshToken": "<token>"
+    }
+  },
+  {
+    "name": "login: bob",
+    "status": 200,
+    "body": {
+      "accessToken": "<token>",
+      "refreshToken": "<token>"
+    }
+  },
+  {
+    "name": "login: bob again",
+    "status": 200,
+    "body": {
+      "accessToken": "<token>",
+      "refreshToken": "<token>"
+    }
+  },
+  {
+    "name": "login: admin",
+    "status": 200,
+    "body": {
+      "accessToken": "<token>",
+      "refreshToken": "<token>"
+    }
+  },
+  {
+    "name": "refresh: invalid token",
+    "status": 401,
+    "body": {
+      "error": "authentication error: invalid refresh token"
+    }
+  },
+  {
+    "name": "refresh: alice",
+    "status": 200,
+    "body": {
+      "accessToken": "<token>",
+      "refreshToken": "<token>"
+    }
+  },
+  {
+    "name": "me: no token",
+    "status": 401,
+    "body": {
+      "error": "authorization header not specified"
+    }
+  },
+  {
+    "name": "me: bad token",
+    "status": 401,
+    "body": {
+      "error": "token contains an invalid number of segments"
+    }
+  },
+  {
+    "name": "me: alice",
+    "status": 200,
+    "body": {
+      "avatarUpdatedAt": 0,
+      "bio": "",
+      "createdAt": "<time>",
+      "email": "<alice-email>",
+      "hasAvatar": false,
+      "id": "<alice-id>",
+      "isBlocked": false,
+      "role": "USER",
+      "username": "<alice>"
+    }
+  },
+  {
+    "name": "me: bob",
+    "status": 200,
+    "body": {
+      "avatarUpdatedAt": 0,
+      "bio": "",
+      "createdAt": "<time>",
+      "email": "",
+      "hasAvatar": false,
+      "id": "<bob-id>",
+      "isBlocked": false,
+      "role": "USER",
+      "username": "<bob>"
+    }
+  },
+  {
+    "name": "profile: alice",
+    "status": 200,
+    "body": {
+      "createdAt": "<time>",
+      "id": "<alice-id>",
+      "username": "<alice>"
+    }
+  },
+  {
+    "name": "profile: not a uuid",
+    "status": 400,
+    "body": {
+      "error": "invalid UUID"
+    }
+  },
+  {
+    "name": "profile: unknown",
+    "status": 404,
+    "body": {
+      "error": "user not found"
+    }
+  },
+  {
+    "name": "user by id: anonymous",
+    "status": 401,
+    "body": {
+      "error": "error to authorize admin: %v: invalid auth header format"
+    }
+  },
+  {
+    "name": "users: non-admin",
+    "status": 401,
+    "body": {
+      "error": "no access"
+    }
+  },
+  {
+    "name": "users: admin",
+    "status": 200,
+    "body": "<array>"
+  },
+  {
+    "name": "update user: invalid",
+    "status": 400,
+    "body": {
+      "error": "username must be at least 3 characters"
+    }
+  },
+  {
+    "name": "update user: bio too long",
+    "status": 400,
+    "body": {
+      "error": "bio must be at most 500 characters"
+    }
+  },
+  {
+    "name": "update user: taken username",
+    "status": 400,
+    "body": {
+      "error": "user with this username already exists"
+    }
+  },
+  {
+    "name": "update user: ok",
+    "status": 200,
+    "body": {
+      "avatarUpdatedAt": 0,
+      "bio": "hello",
+      "createdAt": "<time>",
+      "email": "<alice-email>",
+      "hasAvatar": false,
+      "id": "<alice-id>",
+      "isBlocked": false,
+      "role": "USER",
+      "username": "<alice>"
+    }
+  },
+  {
+    "name": "category: non-admin",
+    "status": 401,
+    "body": {
+      "error": "no access"
+    }
+  },
+  {
+    "name": "category: bad color",
+    "status": 400,
+    "body": {
+      "error": "color is not valid (hexcolor)"
+    }
+  },
+  {
+    "name": "category: create",
+    "status": 200,
+    "body": {
+      "color": "#123456",
+      "id": "<id>",
+      "name": "<category>"
+    }
+  },
+  {
+    "name": "category: duplicate",
+    "status": 400,
+    "body": {
+      "error": "category with this name already exists"
+    }
+  },
+  {
+    "name": "category: edit",
+    "status": 200,
+    "body": {
+      "message": "category updated"
+    }
+  },
+  {
+    "name": "category: edit unknown",
+    "status": 200,
+    "body": {
+      "message": "category updated"
+    }
+  },
+  {
+    "name": "categories: list",
+    "status": 200,
+    "body": "<array>"
+  },
+  {
+    "name": "post: no token",
+    "status": 401,
+    "body": {
+      "error": "authorization header not specified"
+    }
+  },
+  {
+    "name": "post: missing fields",
+    "status": 400,
+    "body": {
+      "error": "description is required"
+    }
+  },
+  {
+    "name": "post: unknown category",
+    "status": 200,
+    "body": {
+      "categoryId": 999999999,
+      "description": "d",
+      "id": "<id>",
+      "title": "t",
+      "userId": "<alice-id>"
+    }
+  },
+  {
+    "name": "post: create",
+    "status": 200,
+    "body": {
+      "categoryId": "<id>",
+      "description": "body <suffix>",
+      "id": "<id>",
+      "title": "title <suffix>",
+      "userId": "<alice-id>"
+    }
+  },
+  {
+    "name": "post: get",
+    "status": 200,
+    "body": {
+      "category": {
+        "color": "#654321",
+        "id": "<id>",
+        "name": "<category>"
+      },
+      "createdAt": "<time>",
+      "description": "body <suffix>",
+      "id": "<id>",
+      "title": "title <suffix>",
+      "user": {
+        "id": "<alice-id>",
+        "username": "<alice>"
+      }
+    }
+  },
+  {
+    "name": "post: get unknown",
+    "status": 404,
+    "body": {
+      "error": "post not found"
+    }
+  },
+  {
+    "name": "post: get not a number",
+    "status": 500,
+    "body": {
+      "error": "strconv.ParseInt: parsing \"abc\": invalid syntax"
+    }
+  },
+  {
+    "name": "posts: feed",
+    "status": 200,
+    "body": {
+      "posts": "<array>",
+      "totalCount": "<number>"
+    }
+  },
+  {
+    "name": "posts: by alice",
+    "status": 200,
+    "body": {
+      "posts": [
+        {
+          "category": {
+            "color": "#654321",
+            "id": "<id>",
+            "name": "<category>"
+          },
+          "createdAt": "<time>",
+          "description": "body <suffix>",
+          "id": "<id>",
+          "title": "title <suffix>",
+          "user": {
+            "id": "<alice-id>",
+            "username": "<alice>"
+          }
+        }
+      ],
+      "totalCount": 1
+    }
+  },
+  {
+    "name": "posts: by category",
+    "status": 200,
+    "body": {
+      "posts": [
+        {
+          "category": {
+            "color": "#654321",
+            "id": "<id>",
+            "name": "<category>"
+          },
+          "createdAt": "<time>",
+          "description": "body <suffix>",
+          "id": "<id>",
+          "title": "title <suffix>",
+          "user": {
+            "id": "<alice-id>",
+            "username": "<alice>"
+          }
+        }
+      ],
+      "totalCount": 1
+    }
+  },
+  {
+    "name": "posts: bad sort",
+    "status": 200,
+    "body": {
+      "posts": "<array>",
+      "totalCount": "<number>"
+    }
+  },
+  {
+    "name": "post: edit by bob",
+    "status": 403,
+    "body": {
+      "error": "you have no access to change this post"
+    }
+  },
+  {
+    "name": "post: edit",
+    "status": 200,
+    "body": {
+      "categoryId": "<id>",
+      "description": "body2 <suffix>",
+      "id": "<id>",
+      "title": "edited <suffix>",
+      "userId": "<alice-id>"
+    }
+  },
+  {
+    "name": "comment: no token",
+    "status": 401,
+    "body": {
+      "error": "authorization header not specified"
+    }
+  },
+  {
+    "name": "comment: unknown post",
+    "status": 404,
+    "body": {
+      "error": "invalid post or user data"
+    }
+  },
+  {
+    "name": "comment: create",
+    "status": 200,
+    "body": {
+      "comment": "nice <suffix>",
+      "createdAt": "<time>",
+      "id": "<id>",
+      "postId": "<id>",
+      "userId": "<bob-id>"
+    }
+  },
+  {
+    "name": "comments: by post",
+    "status": 200,
+    "body": [
+      {
+        "comment": "nice <suffix>",
+        "createdAt": "<time>",
+        "id": "<id>",
+        "post": {
+          "category": {
+            "color": "#654321",
+            "id": "<id>",
+            "name": "<category>"
+          },
+          "createdAt": "<time>",
+          "description": "body2 <suffix>",
+          "id": "<id>",
+          "title": "edited <suffix>",
+          "user": {
+            "id": "<alice-id>",
+            "username": "<alice>"
+          }
+        },
+        "postId": "<id>",
+        "user": {
+          "id": "<bob-id>",
+          "username": "<bob>"
+        }
+      }
+    ]
+  },
+  {
+    "name": "comments: by bob",
+    "status": 200,
+    "body": {
+      "comments": [
+        {
+          "comment": "nice <suffix>",
+          "createdAt": "<time>",
+          "id": "<id>",
+          "post": {
+            "category": {
+              "color": "#654321",
+              "id": "<id>",
+              "name": "<category>"
+            },
+            "createdAt": "<time>",
+            "description": "body2 <suffix>",
+            "id": "<id>",
+            "title": "edited <suffix>",
+            "user": {
+              "id": "<alice-id>",
+              "username": "<alice>"
+            }
+          },
+          "postId": "<id>",
+          "user": {
+            "id": "<bob-id>",
+            "username": "<bob>"
+          }
+        }
+      ],
+      "totalCount": 1
+    }
+  },
+  {
+    "name": "comment: edit by alice",
+    "status": 403,
+    "body": {
+      "error": "you have no access to edit this comment"
+    }
+  },
+  {
+    "name": "comment: edit",
+    "status": 200,
+    "body": {
+      "comment": "edited <suffix>",
+      "createdAt": "<time>",
+      "id": "<id>",
+      "postId": "<id>",
+      "userId": "<bob-id>"
+    }
+  },
+  {
+    "name": "comment: delete by alice",
+    "status": 403,
+    "body": {
+      "error": "you have no access to delete this comment"
+    }
+  },
+  {
+    "name": "comment: delete",
+    "status": 200,
+    "body": {
+      "message": "comment deleted"
+    }
+  },
+  {
+    "name": "comment: delete again",
+    "status": 404,
+    "body": {
+      "error": "comment not found"
+    }
+  },
+  {
+    "name": "post: delete by bob",
+    "status": 403,
+    "body": {
+      "error": "you have no access to delete this post"
+    }
+  },
+  {
+    "name": "post: delete",
+    "status": 200,
+    "body": {
+      "message": "post deleted"
+    }
+  },
+  {
+    "name": "post: get deleted",
+    "status": 404,
+    "body": {
+      "error": "post not found"
+    }
+  },
+  {
+    "name": "post: restore",
+    "status": 200,
+    "body": {}
+  },
+  {
+    "name": "block: non-admin",
+    "status": 401,
+    "body": {
+      "error": "no access"
+    }
+  },
+  {
+    "name": "block: bad action",
+    "status": 200,
+    "body": {
+      "avatarUpdatedAt": 0,
+      "bio": "",
+      "createdAt": "<time>",
+      "email": "",
+      "hasAvatar": false,
+      "id": "<bob-id>",
+      "isBlocked": false,
+      "role": "USER",
+      "username": "<bob>"
+    }
+  },
+  {
+    "name": "block: bob",
+    "status": 200,
+    "body": {
+      "avatarUpdatedAt": 0,
+      "bio": "",
+      "createdAt": "<time>",
+      "email": "",
+      "hasAvatar": false,
+      "id": "<bob-id>",
+      "isBlocked": true,
+      "role": "USER",
+      "username": "<bob>"
+    }
+  },
+  {
+    "name": "blocked: me",
+    "status": 403,
+    "body": {
+      "error": "this account has been blocked"
+    }
+  },
+  {
+    "name": "blocked: login",
+    "status": 403,
+    "body": {
+      "error": "this account has been blocked"
+    }
+  },
+  {
+    "name": "unblock: bob",
+    "status": 200,
+    "body": {
+      "avatarUpdatedAt": 0,
+      "bio": "",
+      "createdAt": "<time>",
+      "email": "",
+      "hasAvatar": false,
+      "id": "<bob-id>",
+      "isBlocked": false,
+      "role": "USER",
+      "username": "<bob>"
+    }
+  },
+  {
+    "name": "category: delete non-admin",
+    "status": 401,
+    "body": {
+      "error": "no access"
+    }
+  },
+  {
+    "name": "category: delete",
+    "status": 200,
+    "body": {
+      "message": "category deleted"
+    }
+  },
+  {
+    "name": "category: delete again",
+    "status": 404,
+    "body": {
+      "error": "category not found"
+    }
+  },
+  {
+    "name": "avatar: empty",
+    "status": 400,
+    "body": {
+      "error": "avatar image is empty or truncated"
+    }
+  },
+  {
+    "name": "avatar: not an image",
+    "status": 400,
+    "body": {
+      "error": "avatar must be a PNG, JPEG, GIF or WebP image"
+    }
+  },
+  {
+    "name": "avatar: none yet",
+    "status": 204,
+    "body": null
+  },
+  {
+    "name": "avatar: set",
+    "status": 200,
+    "body": {
+      "avatarUpdatedAt": "<time>",
+      "bio": "hello",
+      "createdAt": "<time>",
+      "email": "<alice-email>",
+      "hasAvatar": true,
+      "id": "<alice-id>",
+      "isBlocked": false,
+      "role": "USER",
+      "username": "<alice>"
+    }
+  },
+  {
+    "name": "avatar: get",
+    "status": 200,
+    "headers": {
+      "Cache-Control": "private, max-age=86400, must-revalidate",
+      "Content-Type": "image/png"
+    },
+    "body": "<89 bytes>"
+  },
+  {
+    "name": "avatar: remove",
+    "status": 200,
+    "body": {
+      "avatarUpdatedAt": 0,
+      "bio": "hello",
+      "createdAt": "<time>",
+      "email": "<alice-email>",
+      "hasAvatar": false,
+      "id": "<alice-id>",
+      "isBlocked": false,
+      "role": "USER",
+      "username": "<alice>"
+    }
+  }
+]
