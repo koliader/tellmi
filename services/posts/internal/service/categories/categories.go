@@ -5,12 +5,10 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	db "github.com/koliader/tellmi-posts/internal/store/db/sqlc"
+	apperr "github.com/koliader/tellmi-sdk/errors"
 	errdb "github.com/koliader/tellmi-sdk/errors/db"
-	errsvc "github.com/koliader/tellmi-sdk/errors/service"
 	pb "github.com/koliader/tellmi-sdk/proto/pb"
 	"github.com/rs/zerolog/log"
-	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/status"
 )
 
 const (
@@ -26,9 +24,9 @@ func (s *Service) CreateCategory(ctx context.Context, req *pb.CreateCategoryReq)
 	category, err := s.store.CreateCategory(ctx, arg)
 	if err != nil {
 		if isNameConflict(err) {
-			return nil, errsvc.ErrorResponse(codes.AlreadyExists, "category with this name already exists")
+			return nil, apperr.New(apperr.AlreadyExists, "category with this name already exists")
 		}
-		return nil, errsvc.ErrorResponse(codes.Internal, "error to create category: %v", err)
+		return nil, apperr.New(apperr.Internal, "error to create category: %v", err)
 	}
 	return &category, nil
 }
@@ -36,7 +34,7 @@ func (s *Service) CreateCategory(ctx context.Context, req *pb.CreateCategoryReq)
 func (s *Service) ListCategories(ctx context.Context) (*[]db.Category, error) {
 	categories, err := s.store.ListCategories(ctx)
 	if err != nil {
-		return nil, errsvc.ErrorResponse(codes.Internal, "error to create category")
+		return nil, apperr.New(apperr.Internal, "error to create category")
 	}
 	return &categories, nil
 }
@@ -50,17 +48,17 @@ func (s *Service) EditCategory(ctx context.Context, req *pb.EditCategoryReq) err
 	err := s.store.EditCategory(ctx, arg)
 	if err != nil {
 		if err == pgx.ErrNoRows {
-			return errsvc.ErrorResponse(codes.NotFound, "category not found")
+			return apperr.New(apperr.NotFound, "category not found")
 		}
 		if isNameConflict(err) {
-			return errsvc.ErrorResponse(codes.AlreadyExists, "category with this name already exists")
+			return apperr.New(apperr.AlreadyExists, "category with this name already exists")
 		}
 		return err
 	}
 
 	postIDs, err := s.store.ListPostIdsByCategory(ctx, req.GetId())
 	if err != nil {
-		return errsvc.ErrorResponse(codes.Internal, "error to list category posts")
+		return apperr.New(apperr.Internal, "error to list category posts")
 	}
 	s.invalidatePosts(ctx, postIDs)
 	return nil
@@ -86,9 +84,9 @@ func (s *Service) DeleteCategory(ctx context.Context, req *pb.GetByIDReq) error 
 	_, err := s.store.GetCategoryById(ctx, req.GetId())
 	if err != nil {
 		if err == pgx.ErrNoRows {
-			return errsvc.ErrorResponse(codes.NotFound, "category not found")
+			return apperr.New(apperr.NotFound, "category not found")
 		}
-		return errsvc.ErrorResponse(codes.Internal, "error to get category")
+		return apperr.New(apperr.Internal, "error to get category")
 	}
 
 	var affectedPostIDs []int64
@@ -130,10 +128,10 @@ func (s *Service) DeleteCategory(ctx context.Context, req *pb.GetByIDReq) error 
 		return q.DeleteCategory(ctx, req.GetId())
 	})
 	if err != nil {
-		if _, isStatus := status.FromError(err); isStatus {
+		if _, ok := apperr.As(err); ok {
 			return err
 		}
-		return errsvc.ErrorResponse(codes.Internal, "error to delete category")
+		return apperr.New(apperr.Internal, "error to delete category")
 	}
 
 	s.invalidatePosts(ctx, affectedPostIDs)

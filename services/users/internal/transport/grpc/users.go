@@ -3,10 +3,9 @@ package users_server
 import (
 	"context"
 
-	"github.com/koliader/tellmi-sdk/errors/service"
+	apperr "github.com/koliader/tellmi-sdk/errors"
 	"github.com/koliader/tellmi-sdk/proto/pb"
 	"github.com/koliader/tellmi-users/internal/transport/grpc/converter"
-	"google.golang.org/grpc/codes"
 )
 
 func (s *Server) Register(ctx context.Context, req *pb.RegisterReq) (*pb.AuthRes, error) {
@@ -40,7 +39,7 @@ func (s *Server) GetPublicProfile(ctx context.Context, req *pb.IdReq) (*pb.Publi
 func (s *Server) GetUserById(ctx context.Context, req *pb.IdReq) (*pb.UserRes, error) {
 	_, err := s.middleware.AuthorizeAdmin(ctx)
 	if err != nil {
-		return nil, errsvc.ErrorResponse(codes.Unauthenticated, "error to authorize admin: %v", err)
+		return nil, apperr.New(apperr.Unauthenticated, "error to authorize admin: %v", err)
 	}
 
 	user, err := s.users_service.GetUserById(ctx, req)
@@ -53,7 +52,7 @@ func (s *Server) GetUserById(ctx context.Context, req *pb.IdReq) (*pb.UserRes, e
 func (s *Server) GetMe(ctx context.Context, req *pb.Empty) (*pb.UserRes, error) {
 	payload, err := s.middleware.AuthorizeUser(ctx)
 	if err != nil {
-		return nil, errsvc.ErrorResponse(codes.Unauthenticated, "error to authorize admin: %v", err)
+		return nil, apperr.New(apperr.Unauthenticated, "error to authorize admin: %v", err)
 	}
 
 	user, err := s.users_service.GetMe(ctx, payload)
@@ -66,7 +65,7 @@ func (s *Server) GetMe(ctx context.Context, req *pb.Empty) (*pb.UserRes, error) 
 func (s *Server) ListUsers(ctx context.Context, req *pb.Empty) (*pb.ListUserRes, error) {
 	_, err := s.middleware.AuthorizeAdmin(ctx)
 	if err != nil {
-		return nil, errsvc.ErrorResponse(codes.Unauthenticated, "error to authorize user: %v", err)
+		return nil, apperr.New(apperr.Unauthenticated, "error to authorize user: %v", err)
 	}
 
 	users, err := s.users_service.ListUsers(ctx)
@@ -79,7 +78,7 @@ func (s *Server) ListUsers(ctx context.Context, req *pb.Empty) (*pb.ListUserRes,
 func (s *Server) SetUserBlocked(ctx context.Context, req *pb.SetUserBlockedReq) (*pb.UserRes, error) {
 	payload, err := s.middleware.AuthorizeAdmin(ctx)
 	if err != nil {
-		return nil, errsvc.ErrorResponse(codes.Unauthenticated, "error to authorize user: %v", err)
+		return nil, apperr.New(apperr.Unauthenticated, "error to authorize user: %v", err)
 	}
 
 	user, err := s.users_service.SetUserBlocked(ctx, req, payload)
@@ -92,7 +91,7 @@ func (s *Server) SetUserBlocked(ctx context.Context, req *pb.SetUserBlockedReq) 
 func (s *Server) UpdateUser(ctx context.Context, req *pb.UpdateUserReq) (*pb.UserRes, error) {
 	payload, err := s.middleware.AuthorizeUser(ctx)
 	if err != nil {
-		return nil, errsvc.ErrorResponse(codes.Unauthenticated, "error to authorize user: %v", err)
+		return nil, apperr.New(apperr.Unauthenticated, "error to authorize user: %v", err)
 	}
 
 	user, err := s.users_service.UpdateUser(ctx, req, payload)
@@ -105,7 +104,7 @@ func (s *Server) UpdateUser(ctx context.Context, req *pb.UpdateUserReq) (*pb.Use
 func (s *Server) SetUserAvatar(ctx context.Context, req *pb.SetUserAvatarReq) (*pb.UserRes, error) {
 	payload, err := s.middleware.AuthorizeUser(ctx)
 	if err != nil {
-		return nil, errsvc.ErrorResponse(codes.Unauthenticated, "error to authorize user: %v", err)
+		return nil, apperr.New(apperr.Unauthenticated, "error to authorize user: %v", err)
 	}
 
 	user, err := s.users_service.SetUserAvatar(ctx, req, payload)
@@ -118,7 +117,7 @@ func (s *Server) SetUserAvatar(ctx context.Context, req *pb.SetUserAvatarReq) (*
 func (s *Server) RemoveUserAvatar(ctx context.Context, _ *pb.Empty) (*pb.UserRes, error) {
 	payload, err := s.middleware.AuthorizeUser(ctx)
 	if err != nil {
-		return nil, errsvc.ErrorResponse(codes.Unauthenticated, "error to authorize user: %v", err)
+		return nil, apperr.New(apperr.Unauthenticated, "error to authorize user: %v", err)
 	}
 
 	user, err := s.users_service.RemoveUserAvatar(ctx, payload)

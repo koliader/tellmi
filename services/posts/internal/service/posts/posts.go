@@ -10,12 +10,11 @@ import (
 	"github.com/koliader/tellmi-posts/internal/store/cache"
 	db "github.com/koliader/tellmi-posts/internal/store/db/sqlc"
 	"github.com/koliader/tellmi-posts/internal/transport/grpc/converter"
+	apperr "github.com/koliader/tellmi-sdk/errors"
 	errdb "github.com/koliader/tellmi-sdk/errors/db"
-	errsvc "github.com/koliader/tellmi-sdk/errors/service"
 	pb "github.com/koliader/tellmi-sdk/proto/pb"
 	"github.com/koliader/tellmi-sdk/token"
 	"github.com/rs/zerolog/log"
-	"google.golang.org/grpc/codes"
 )
 
 const (
@@ -138,8 +137,8 @@ func (s *Service) ListPosts(
 	// and the uncached path.
 	total, err := s.store.CountPosts(ctx, countPostsParams(req))
 	if err != nil {
-		return nil, errsvc.ErrorResponse(
-			codes.Internal,
+		return nil, apperr.New(
+			apperr.Internal,
 			"error to count posts: %v",
 			err,
 		)
@@ -173,8 +172,8 @@ func (s *Service) ListPosts(
 			PageLimit:  cache.FeedDepth,
 		})
 		if err != nil {
-			return nil, errsvc.ErrorResponse(
-				codes.Internal,
+			return nil, apperr.New(
+				apperr.Internal,
 				"error to list posts: %v",
 				err,
 			)
@@ -204,8 +203,8 @@ func (s *Service) ListPosts(
 	// never touch the cached feed.
 	dbPosts, err := s.store.ListPosts(ctx, params)
 	if err != nil {
-		return nil, errsvc.ErrorResponse(
-			codes.Internal,
+		return nil, apperr.New(
+			apperr.Internal,
 			"error to list posts: %v",
 			err,
 		)
@@ -232,15 +231,15 @@ func (s *Service) CreatePost(
 	post, err := s.store.CreatePost(ctx, arg)
 	if err != nil {
 		if errdb.ErrorCode(err) == errdb.ForeignKeyViolation {
-			return nil, errsvc.ErrorResponse(
-				codes.NotFound,
+			return nil, apperr.New(
+				apperr.NotFound,
 				"invalid category or user data: %v",
 				err,
 			)
 		}
 
-		return nil, errsvc.ErrorResponse(
-			codes.Internal,
+		return nil, apperr.New(
+			apperr.Internal,
 			"error to create post: %v",
 			err,
 		)
@@ -287,14 +286,14 @@ func (s *Service) GetPostByID(
 	dbPost, err := s.store.GetPostByID(ctx, id)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, errsvc.ErrorResponse(
-				codes.NotFound,
+			return nil, apperr.New(
+				apperr.NotFound,
 				notFound,
 			)
 		}
 
-		return nil, errsvc.ErrorResponse(
-			codes.Internal,
+		return nil, apperr.New(
+			apperr.Internal,
 			"error to get post: %v",
 			err,
 		)
@@ -323,14 +322,14 @@ func (s *Service) EditPost(
 	post, err := s.store.GetPostByID(ctx, req.GetId())
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, errsvc.ErrorResponse(
-				codes.NotFound,
+			return nil, apperr.New(
+				apperr.NotFound,
 				notFound,
 			)
 		}
 
-		return nil, errsvc.ErrorResponse(
-			codes.Internal,
+		return nil, apperr.New(
+			apperr.Internal,
 			"error to get post: %v",
 			err,
 		)
@@ -338,8 +337,8 @@ func (s *Service) EditPost(
 
 	// 2. Check ownership. Administrators may edit any post.
 	if !payload.CanModify(post.UserID) {
-		return nil, errsvc.ErrorResponse(
-			codes.PermissionDenied,
+		return nil, apperr.New(
+			apperr.PermissionDenied,
 			"you have no access to change this post",
 		)
 	}
@@ -355,22 +354,22 @@ func (s *Service) EditPost(
 	updatedPost, err := s.store.EditPost(ctx, arg)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, errsvc.ErrorResponse(
-				codes.NotFound,
+			return nil, apperr.New(
+				apperr.NotFound,
 				notFound,
 			)
 		}
 
 		if errdb.ErrorCode(err) == errdb.ForeignKeyViolation {
-			return nil, errsvc.ErrorResponse(
-				codes.NotFound,
+			return nil, apperr.New(
+				apperr.NotFound,
 				"invalid category data: %v",
 				err,
 			)
 		}
 
-		return nil, errsvc.ErrorResponse(
-			codes.Internal,
+		return nil, apperr.New(
+			apperr.Internal,
 			"error to edit post: %v",
 			err,
 		)
@@ -402,14 +401,14 @@ func (s *Service) DeletePost(
 	post, err := s.store.GetPostByID(ctx, req.GetId())
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return errsvc.ErrorResponse(
-				codes.NotFound,
+			return apperr.New(
+				apperr.NotFound,
 				notFound,
 			)
 		}
 
-		return errsvc.ErrorResponse(
-			codes.Internal,
+		return apperr.New(
+			apperr.Internal,
 			"error to get post: %v",
 			err,
 		)
@@ -417,8 +416,8 @@ func (s *Service) DeletePost(
 
 	// 2. Check ownership. Administrators may delete any post.
 	if !payload.CanModify(post.UserID) {
-		return errsvc.ErrorResponse(
-			codes.PermissionDenied,
+		return apperr.New(
+			apperr.PermissionDenied,
 			"you have no access to delete this post",
 		)
 	}
@@ -430,14 +429,14 @@ func (s *Service) DeletePost(
 	// break any link already shared. A hard delete makes that impossible.
 	if _, err := s.store.DeletePost(ctx, req.GetId()); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return errsvc.ErrorResponse(
-				codes.NotFound,
+			return apperr.New(
+				apperr.NotFound,
 				notFound,
 			)
 		}
 
-		return errsvc.ErrorResponse(
-			codes.Internal,
+		return apperr.New(
+			apperr.Internal,
 			"error to delete post: %v",
 			err,
 		)
@@ -464,14 +463,14 @@ func (s *Service) RestorePost(
 	post, err := s.store.GetPostIncludingDeleted(ctx, req.GetId())
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return errsvc.ErrorResponse(codes.NotFound, notFound)
+			return apperr.New(apperr.NotFound, notFound)
 		}
-		return errsvc.ErrorResponse(codes.Internal, "error to get post: %v", err)
+		return apperr.New(apperr.Internal, "error to get post: %v", err)
 	}
 
 	if !payload.CanModify(post.UserID) {
-		return errsvc.ErrorResponse(
-			codes.PermissionDenied,
+		return apperr.New(
+			apperr.PermissionDenied,
 			"you have no access to restore this post",
 		)
 	}
@@ -482,9 +481,9 @@ func (s *Service) RestorePost(
 	// than silence.
 	if _, err := s.store.RestorePost(ctx, req.GetId()); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return errsvc.ErrorResponse(codes.NotFound, notFound)
+			return apperr.New(apperr.NotFound, notFound)
 		}
-		return errsvc.ErrorResponse(codes.Internal, "error to restore post: %v", err)
+		return apperr.New(apperr.Internal, "error to restore post: %v", err)
 	}
 
 	s.invalidatePost(ctx, req.GetId())

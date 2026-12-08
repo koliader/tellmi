@@ -36,7 +36,7 @@ var (
 )
 
 func TestMain(m *testing.M) {
-	err := config.LoadConfig("../../../..", &testCfg)
+	err := config.LoadConfig("../../..", &testCfg)
 	if err != nil {
 		panic(fmt.Sprintf("failed to load config: %v", err))
 	}
@@ -67,7 +67,8 @@ func startTestServer() {
 	)
 
 	srv := NewServer(svc, mw)
-	lis := grpc.NewServer()
+	// Same error mapping as the real server, so handlers are tested as clients see them.
+	lis := grpc.NewServer(grpc.UnaryInterceptor(middleware.GrpcErrors))
 	pb.RegisterUsersServer(lis, srv)
 	lis.Serve(bufListener)
 }

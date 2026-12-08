@@ -9,11 +9,10 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	db "github.com/koliader/tellmi-posts/internal/store/db/sqlc"
+	apperr "github.com/koliader/tellmi-sdk/errors"
 	errdb "github.com/koliader/tellmi-sdk/errors/db"
-	errsvc "github.com/koliader/tellmi-sdk/errors/service"
 	"github.com/koliader/tellmi-sdk/rabbitmq"
 	"github.com/rs/zerolog/log"
-	"google.golang.org/grpc/codes"
 )
 
 const userNotFound = "user not fond"
@@ -43,15 +42,15 @@ func (s *Service) CreateUser(ctx context.Context, req *rabbitmq.UserCreated) (*d
 	if errors.Is(err, pgx.ErrNoRows) {
 		existing, getErr := s.store.GetUser(ctx, req.ID)
 		if getErr != nil {
-			return nil, errsvc.ErrorResponse(codes.Internal, "error to get user after duplicate create: %v", getErr)
+			return nil, apperr.New(apperr.Internal, "error to get user after duplicate create: %v", getErr)
 		}
 		return &existing, nil
 	}
 
 	if errdb.ErrorCode(err) == errdb.UniqueViolation {
-		return nil, errsvc.ErrorResponse(codes.AlreadyExists, "user with this username already exists")
+		return nil, apperr.New(apperr.AlreadyExists, "user with this username already exists")
 	}
-	return nil, errsvc.ErrorResponse(codes.Internal, "error to create user: %v", err)
+	return nil, apperr.New(apperr.Internal, "error to create user: %v", err)
 }
 
 func (s *Service) UpdateUser(ctx context.Context, req *rabbitmq.UserUpdated) (*db.User, error) {
@@ -73,15 +72,15 @@ func (s *Service) UpdateUser(ctx context.Context, req *rabbitmq.UserUpdated) (*d
 	}
 	postIDs, err := s.store.ListPostIdsByUser(ctx, req.ID)
 	if err != nil {
-		return nil, errsvc.ErrorResponse(codes.Internal, "error to list posts by user: %v", err)
+		return nil, apperr.New(apperr.Internal, "error to list posts by user: %v", err)
 	}
 
 	user, err := s.store.UpdateUser(ctx, arg)
 	if err != nil {
 		if err == pgx.ErrNoRows {
-			return nil, errsvc.ErrorResponse(codes.NotFound, userNotFound)
+			return nil, apperr.New(apperr.NotFound, userNotFound)
 		}
-		return nil, errsvc.ErrorResponse(codes.Internal, "error to update user: %v", err)
+		return nil, apperr.New(apperr.Internal, "error to update user: %v", err)
 	}
 
 	/*
@@ -119,9 +118,9 @@ func (s *Service) GetUser(ctx context.Context, username *string) (*db.User, erro
 	user, err := s.store.GetUserByUsername(ctx, *username)
 	if err != nil {
 		if err == pgx.ErrNoRows {
-			return nil, errsvc.ErrorResponse(codes.NotFound, userNotFound)
+			return nil, apperr.New(apperr.NotFound, userNotFound)
 		}
-		return nil, errsvc.ErrorResponse(codes.Internal, "error to get user: %v", err)
+		return nil, apperr.New(apperr.Internal, "error to get user: %v", err)
 	}
 	return &user, nil
 }

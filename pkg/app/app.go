@@ -83,7 +83,9 @@ func NewPgxPool(ctx context.Context, dsn string) (*pgxpool.Pool, error) {
 // instrumentation. Register services on it, then call ServeGRPC.
 func NewGRPCServer(sdk *otel.SDK) *grpc.Server {
 	return grpc.NewServer(
-		grpc.UnaryInterceptor(middleware.GrpcLogger),
+		// The logger runs outside the error mapping, so it logs the status the
+		// client receives.
+		grpc.ChainUnaryInterceptor(middleware.GrpcLogger, middleware.GrpcErrors),
 		grpc.StatsHandler(otelgrpc.NewServerHandler(
 			otelgrpc.WithTracerProvider(sdk.TracerProvider),
 			otelgrpc.WithMeterProvider(sdk.MeterProvider),

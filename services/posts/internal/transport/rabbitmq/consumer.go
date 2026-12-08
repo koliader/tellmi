@@ -7,18 +7,17 @@ import (
 
 	db "github.com/koliader/tellmi-posts/internal/store/db/sqlc"
 
+	apperr "github.com/koliader/tellmi-sdk/errors"
 	sdkrabbitmq "github.com/koliader/tellmi-sdk/rabbitmq"
 	"github.com/rs/zerolog/log"
-	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/status"
 )
 
 // classify decides whether a handler failure is permanent (reject, no
 // requeue) or transient (requeue). Duplicate/missing-user outcomes from the
 // idempotent services are permanent: retrying them can never succeed.
 func classify(err error) error {
-	switch status.Code(err) {
-	case codes.AlreadyExists, codes.NotFound, codes.InvalidArgument, codes.PermissionDenied:
+	switch apperr.CodeOf(err) {
+	case apperr.AlreadyExists, apperr.NotFound, apperr.InvalidArgument, apperr.PermissionDenied:
 		return fmt.Errorf("%w: %v", sdkrabbitmq.ErrReject, err)
 	default:
 		return err

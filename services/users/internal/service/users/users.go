@@ -10,11 +10,9 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/status"
 
+	apperr "github.com/koliader/tellmi-sdk/errors"
 	"github.com/koliader/tellmi-sdk/errors/db"
-	"github.com/koliader/tellmi-sdk/errors/service"
 	"github.com/koliader/tellmi-sdk/otel"
 	pb "github.com/koliader/tellmi-sdk/proto/pb"
 	"github.com/koliader/tellmi-sdk/rabbitmq"
@@ -141,12 +139,12 @@ func detectImageContentType(data []byte) (string, bool) {
 func (s *Service) createTokenPair(ctx context.Context, q *db_store.Queries, user db_store.User) (*tokenPair, error) {
 	accessToken, err := s.tokenMaker.CreateToken(user.ID, user.Role, s.accessTokenDuration)
 	if err != nil {
-		return nil, errsvc.ErrorResponse(codes.Internal, "error to generate access token: %v", err)
+		return nil, apperr.New(apperr.Internal, "error to generate access token: %v", err)
 	}
 
 	refreshToken, err := s.tokenMaker.CreateToken(user.ID, user.Role, s.refreshTokenDuration)
 	if err != nil {
-		return nil, errsvc.ErrorResponse(codes.Internal, "error to generate refresh token: %v", err)
+		return nil, apperr.New(apperr.Internal, "error to generate refresh token: %v", err)
 	}
 
 	_, err = q.CreateRefreshToken(ctx, db_store.CreateRefreshTokenParams{
@@ -155,7 +153,7 @@ func (s *Service) createTokenPair(ctx context.Context, q *db_store.Queries, user
 		ExpiresAt: time.Now().Add(s.refreshTokenDuration),
 	})
 	if err != nil {
-		return nil, errsvc.ErrorResponse(codes.Internal, "error to save refresh token: %v", err)
+		return nil, apperr.New(apperr.Internal, "error to save refresh token: %v", err)
 	}
 
 	return &tokenPair{accessToken: accessToken, refreshToken: refreshToken}, nil
@@ -164,7 +162,7 @@ func (s *Service) createTokenPair(ctx context.Context, q *db_store.Queries, user
 func (s *Service) Register(ctx context.Context, req *pb.RegisterReq) (*pb.AuthRes, error) {
 	hashPassword, err := password.HashPassword(ctx, req.GetPassword())
 	if err != nil {
-		return nil, errsvc.ErrorResponse(codes.Internal, "error to hash password: %v", err)
+		return nil, apperr.New(apperr.Internal, "error to hash password: %v", err)
 	}
 
 	arg := db_store.CreateUserParams{
@@ -210,12 +208,12 @@ func (s *Service) Register(ctx context.Context, req *pb.RegisterReq) (*pb.AuthRe
 	})
 	if err != nil {
 		if errdb.ErrorCode(err) == errdb.UniqueViolation {
-			return nil, errsvc.ErrorResponse(codes.AlreadyExists, conflictMessage(err))
+			return nil, apperr.New(apperr.AlreadyExists, conflictMessage(err))
 		}
-		if _, ok := status.FromError(err); ok {
+		if _, ok := apperr.As(err); ok {
 			return nil, err
 		}
-		return nil, errsvc.ErrorResponse(codes.Internal, "error to create a user: %v", err)
+		return nil, apperr.New(apperr.Internal, "error to create a user: %v", err)
 	}
 
 	return &pb.AuthRes{
@@ -228,20 +226,20 @@ func (s *Service) Login(ctx context.Context, req *pb.LoginReq) (*pb.AuthRes, err
 	user, err := s.store.GetUserByUsername(ctx, req.GetUsername())
 	if err != nil {
 		if err == pgx.ErrNoRows {
-			return nil, errsvc.AuthError(fmt.Errorf("%v", authError))
+			return nil, apperr.AuthError(fmt.Errorf("%v", authError))
 		}
-		return nil, errsvc.ErrorResponse(codes.Internal, "error to get user: %v", err)
+		return nil, apperr.New(apperr.Internal, "error to get user: %v", err)
 	}
 
 	err = password.CheckPassword(ctx, user.Password, req.GetPassword())
 	if err != nil {
-		return nil, errsvc.AuthError(fmt.Errorf("%v", authError))
+		return nil, apperr.AuthError(fmt.Errorf("%v", authError))
 	}
 
 	// A blocked account keeps its password but may not obtain new tokens.
 	if user.IsBlocked {
-		return nil, errsvc.ErrorResponse(
-			codes.PermissionDenied,
+		return nil, apperr.New(
+			apperr.PermissionDenied,
 			"this account has been blocked",
 		)
 	}
@@ -268,10 +266,10 @@ func (s *Service) Login(ctx context.Context, req *pb.LoginReq) (*pb.AuthRes, err
 		return err
 	})
 	if err != nil {
-		if _, ok := status.FromError(err); ok {
+		if _, ok := apperr.As(err); ok {
 			return nil, err
 		}
-		return nil, errsvc.ErrorResponse(codes.Internal, "error to generate tokens: %v", err)
+		return nil, apperr.New(apperr.Internal, "error to generate tokens: %v", err)
 	}
 
 	return &pb.AuthRes{
@@ -283,35 +281,35 @@ func (s *Service) Login(ctx context.Context, req *pb.LoginReq) (*pb.AuthRes, err
 func (s *Service) Refresh(ctx context.Context, req *pb.RefreshReq) (*pb.RefreshRes, error) {
 	refreshPayload, err := s.tokenMaker.VerifyToken(req.GetRefreshToken())
 	if err != nil {
-		return nil, errsvc.AuthError(fmt.Errorf("invalid refresh token"))
+		return nil, apperr.AuthError(fmt.Errorf("invalid refresh token"))
 	}
 
 	refreshToken, err := s.store.GetRefreshToken(ctx, req.GetRefreshToken())
 	if err != nil {
 		if err == pgx.ErrNoRows {
-			return nil, errsvc.AuthError(fmt.Errorf("refresh token not found"))
+			return nil, apperr.AuthError(fmt.Errorf("refresh token not found"))
 		}
-		return nil, errsvc.ErrorResponse(codes.Internal, "error to get refresh token: %v", err)
+		return nil, apperr.New(apperr.Internal, "error to get refresh token: %v", err)
 	}
 
 	if time.Now().After(refreshToken.ExpiresAt) {
 		s.store.DeleteRefreshToken(ctx, req.GetRefreshToken())
-		return nil, errsvc.AuthError(fmt.Errorf("refresh token expired"))
+		return nil, apperr.AuthError(fmt.Errorf("refresh token expired"))
 	}
 
 	user, err := s.store.GetUserById(ctx, refreshPayload.ID)
 	if err != nil {
 		if err == pgx.ErrNoRows {
-			return nil, errsvc.AuthError(fmt.Errorf("user not found"))
+			return nil, apperr.AuthError(fmt.Errorf("user not found"))
 		}
-		return nil, errsvc.ErrorResponse(codes.Internal, "error to get user: %v", err)
+		return nil, apperr.New(apperr.Internal, "error to get user: %v", err)
 	}
 
 	// Blocking revokes the stored refresh tokens, so this only triggers for an
 	// account blocked while a request was already in flight.
 	if user.IsBlocked {
-		return nil, errsvc.ErrorResponse(
-			codes.PermissionDenied,
+		return nil, apperr.New(
+			apperr.PermissionDenied,
 			"this account has been blocked",
 		)
 	}
@@ -325,10 +323,10 @@ func (s *Service) Refresh(ctx context.Context, req *pb.RefreshReq) (*pb.RefreshR
 		return err
 	})
 	if err != nil {
-		if _, ok := status.FromError(err); ok {
+		if _, ok := apperr.As(err); ok {
 			return nil, err
 		}
-		return nil, errsvc.ErrorResponse(codes.Internal, "error to refresh tokens: %v", err)
+		return nil, apperr.New(apperr.Internal, "error to refresh tokens: %v", err)
 	}
 
 	return &pb.RefreshRes{
@@ -346,7 +344,7 @@ func (s *Service) Refresh(ctx context.Context, req *pb.RefreshReq) (*pb.RefreshR
 func (s *Service) GetPublicProfile(ctx context.Context, req *pb.IdReq) (*pb.PublicProfile, error) {
 	id, err := uuid.Parse(req.GetId())
 	if err != nil {
-		return nil, errsvc.ErrorResponse(codes.InvalidArgument, "invalid UUID")
+		return nil, apperr.New(apperr.InvalidArgument, "invalid UUID")
 	}
 
 	user, err := s.store.GetUserById(ctx, id)
@@ -355,9 +353,9 @@ func (s *Service) GetPublicProfile(ctx context.Context, req *pb.IdReq) (*pb.Publ
 			// NotFound rather than the AuthError GetUserById returns: a login
 			// failure should not read as "not signed in", and a profile page for
 			// a member who does not exist is a plain 404.
-			return nil, errsvc.ErrorResponse(codes.NotFound, userNotFound)
+			return nil, apperr.New(apperr.NotFound, userNotFound)
 		}
-		return nil, errsvc.ErrorResponse(codes.Internal, "error to get user: %v", err)
+		return nil, apperr.New(apperr.Internal, "error to get user: %v", err)
 	}
 
 	profile := &pb.PublicProfile{
@@ -378,14 +376,14 @@ func (s *Service) GetPublicProfile(ctx context.Context, req *pb.IdReq) (*pb.Publ
 func (s *Service) GetUserById(ctx context.Context, req *pb.IdReq) (*db_store.User, error) {
 	id, err := uuid.Parse(req.GetId())
 	if err != nil {
-		return nil, errsvc.ErrorResponse(codes.InvalidArgument, "invalid UUID")
+		return nil, apperr.New(apperr.InvalidArgument, "invalid UUID")
 	}
 	user, err := s.store.GetUserById(ctx, id)
 	if err != nil {
 		if err == pgx.ErrNoRows {
-			return nil, errsvc.AuthError(fmt.Errorf("%v", userNotFound))
+			return nil, apperr.AuthError(fmt.Errorf("%v", userNotFound))
 		}
-		return nil, errsvc.ErrorResponse(codes.Internal, "error to get user: %v", err)
+		return nil, apperr.New(apperr.Internal, "error to get user: %v", err)
 	}
 	return &user, nil
 }
@@ -394,9 +392,9 @@ func (s *Service) GetMe(ctx context.Context, payload *token.Payload) (*db_store.
 	user, err := s.store.GetUserById(ctx, payload.ID)
 	if err != nil {
 		if err == pgx.ErrNoRows {
-			return nil, errsvc.AuthError(fmt.Errorf("%v", userNotFound))
+			return nil, apperr.AuthError(fmt.Errorf("%v", userNotFound))
 		}
-		return nil, errsvc.ErrorResponse(codes.Internal, "error to get user")
+		return nil, apperr.New(apperr.Internal, "error to get user")
 	}
 	return &user, nil
 }
@@ -404,7 +402,7 @@ func (s *Service) GetMe(ctx context.Context, payload *token.Payload) (*db_store.
 func (s *Service) ListUsers(ctx context.Context) (*[]db_store.User, error) {
 	users, err := s.store.ListUsers(ctx)
 	if err != nil {
-		return nil, errsvc.ErrorResponse(codes.Internal, "error to list users: %v", err)
+		return nil, apperr.New(apperr.Internal, "error to list users: %v", err)
 	}
 	return &users, nil
 }
@@ -422,13 +420,13 @@ func (s *Service) SetUserBlocked(
 ) (*db_store.User, error) {
 	id, err := uuid.Parse(req.GetId())
 	if err != nil {
-		return nil, errsvc.ErrorResponse(codes.InvalidArgument, "invalid user id")
+		return nil, apperr.New(apperr.InvalidArgument, "invalid user id")
 	}
 
 	// An admin must not be able to lock themselves out of the dashboard.
 	if id == payload.ID && req.GetIsBlocked() {
-		return nil, errsvc.ErrorResponse(
-			codes.InvalidArgument,
+		return nil, apperr.New(
+			apperr.InvalidArgument,
 			"you cannot block your own account",
 		)
 	}
@@ -459,15 +457,15 @@ func (s *Service) SetUserBlocked(
 	})
 	if err != nil {
 		if err == pgx.ErrNoRows {
-			return nil, errsvc.ErrorResponse(codes.NotFound, userNotFound)
+			return nil, apperr.New(apperr.NotFound, userNotFound)
 		}
 		if errdb.ErrorCode(err) == errdb.ForeignKeyViolation {
-			return nil, errsvc.ErrorResponse(codes.NotFound, userNotFound)
+			return nil, apperr.New(apperr.NotFound, userNotFound)
 		}
-		if _, ok := status.FromError(err); ok {
+		if _, ok := apperr.As(err); ok {
 			return nil, err
 		}
-		return nil, errsvc.ErrorResponse(codes.Internal, "error to update user: %v", err)
+		return nil, apperr.New(apperr.Internal, "error to update user: %v", err)
 	}
 
 	log.Info().
@@ -493,7 +491,7 @@ func (s *Service) SetUserBlocked(
 func (s *Service) UpdateUser(ctx context.Context, req *pb.UpdateUserReq, payload *token.Payload) (*db_store.User, error) {
 	username := strings.TrimSpace(req.GetUsername())
 	if len(username) < 3 || len(username) > 32 {
-		return nil, errsvc.ErrorResponse(codes.InvalidArgument,
+		return nil, apperr.New(apperr.InvalidArgument,
 			"username must be between 3 and 32 characters")
 	}
 
@@ -502,7 +500,7 @@ func (s *Service) UpdateUser(ctx context.Context, req *pb.UpdateUserReq, payload
 		// Counted in runes, not bytes: a bio of 200 emoji is 800 bytes but reads
 		// as 200 characters, and rejecting it against a character limit the
 		// author can see would be baffling.
-		return nil, errsvc.ErrorResponse(codes.InvalidArgument,
+		return nil, apperr.New(apperr.InvalidArgument,
 			"bio must be at most %d characters", maxBioLength)
 	}
 
@@ -513,9 +511,9 @@ func (s *Service) UpdateUser(ctx context.Context, req *pb.UpdateUserReq, payload
 	current, err := s.store.GetUserById(ctx, payload.ID)
 	if err != nil {
 		if err == pgx.ErrNoRows {
-			return nil, errsvc.ErrorResponse(codes.NotFound, userNotFound)
+			return nil, apperr.New(apperr.NotFound, userNotFound)
 		}
-		return nil, errsvc.ErrorResponse(codes.Internal, "error to get user: %v", err)
+		return nil, apperr.New(apperr.Internal, "error to get user: %v", err)
 	}
 
 	arg := db_store.UpdateUserProfileParams{
@@ -549,12 +547,12 @@ func (s *Service) UpdateUser(ctx context.Context, req *pb.UpdateUserReq, payload
 	})
 	if err != nil {
 		if err == pgx.ErrNoRows {
-			return nil, errsvc.ErrorResponse(codes.NotFound, userNotFound)
+			return nil, apperr.New(apperr.NotFound, userNotFound)
 		}
 		if errdb.ErrorCode(err) == errdb.UniqueViolation {
-			return nil, errsvc.ErrorResponse(codes.AlreadyExists, conflictMessage(err))
+			return nil, apperr.New(apperr.AlreadyExists, conflictMessage(err))
 		}
-		return nil, errsvc.ErrorResponse(codes.Internal, "error to update user: %v", err)
+		return nil, apperr.New(apperr.Internal, "error to update user: %v", err)
 	}
 
 	return &updatedUser, nil
@@ -586,14 +584,14 @@ func conflictMessage(err error) string {
 func (s *Service) SetUserAvatar(ctx context.Context, req *pb.SetUserAvatarReq, payload *token.Payload) (*db_store.User, error) {
 	data := req.GetData()
 	if len(data) < minAvatarBytes {
-		return nil, errsvc.ErrorResponse(codes.InvalidArgument, "avatar image is empty or truncated")
+		return nil, apperr.New(apperr.InvalidArgument, "avatar image is empty or truncated")
 	}
 	if len(data) > maxAvatarBytes {
-		return nil, errsvc.ErrorResponse(codes.InvalidArgument,
+		return nil, apperr.New(apperr.InvalidArgument,
 			"avatar must be smaller than %d KB", maxAvatarBytes/1024)
 	}
 	if _, ok := detectImageContentType(data); !ok {
-		return nil, errsvc.ErrorResponse(codes.InvalidArgument,
+		return nil, apperr.New(apperr.InvalidArgument,
 			"avatar must be a PNG, JPEG, GIF or WebP image")
 	}
 
@@ -618,14 +616,14 @@ func (s *Service) SetUserAvatar(ctx context.Context, req *pb.SetUserAvatarReq, p
 	})
 	if err != nil {
 		if err == pgx.ErrNoRows {
-			return nil, errsvc.ErrorResponse(codes.NotFound, userNotFound)
+			return nil, apperr.New(apperr.NotFound, userNotFound)
 		}
 		// The CHECK constraint is the backstop for a size that slipped past the
 		// check above; a constraint violation is a bad request, not a fault.
 		if errdb.ErrorCode(err) == errdb.CheckViolation {
-			return nil, errsvc.ErrorResponse(codes.InvalidArgument, "avatar is too large")
+			return nil, apperr.New(apperr.InvalidArgument, "avatar is too large")
 		}
-		return nil, errsvc.ErrorResponse(codes.Internal, "error to set avatar: %v", err)
+		return nil, apperr.New(apperr.Internal, "error to set avatar: %v", err)
 	}
 
 	return &updated, nil
@@ -645,9 +643,9 @@ func (s *Service) RemoveUserAvatar(ctx context.Context, payload *token.Payload) 
 	})
 	if err != nil {
 		if err == pgx.ErrNoRows {
-			return nil, errsvc.ErrorResponse(codes.NotFound, userNotFound)
+			return nil, apperr.New(apperr.NotFound, userNotFound)
 		}
-		return nil, errsvc.ErrorResponse(codes.Internal, "error to remove avatar: %v", err)
+		return nil, apperr.New(apperr.Internal, "error to remove avatar: %v", err)
 	}
 	return &updated, nil
 }
@@ -662,15 +660,15 @@ func (s *Service) GetUserAvatar(ctx context.Context, id string) (*pb.AvatarRes, 
 	if err != nil {
 		// A malformed id is a client bug, and reporting it as "no such user"
 		// would send the caller looking for a member who exists.
-		return nil, errsvc.ErrorResponse(codes.InvalidArgument, "invalid user id")
+		return nil, apperr.New(apperr.InvalidArgument, "invalid user id")
 	}
 
 	row, err := s.store.GetUserAvatar(ctx, userID)
 	if err != nil {
 		if err == pgx.ErrNoRows {
-			return nil, errsvc.ErrorResponse(codes.NotFound, userNotFound)
+			return nil, apperr.New(apperr.NotFound, userNotFound)
 		}
-		return nil, errsvc.ErrorResponse(codes.Internal, "error to get avatar: %v", err)
+		return nil, apperr.New(apperr.Internal, "error to get avatar: %v", err)
 	}
 
 	res := &pb.AvatarRes{}
