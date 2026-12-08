@@ -1,0 +1,30 @@
+# Go build and dev output (air writes to tmp/)
+/services/*/bin/
+/services/*/tmp/
+/services/*/pprof/
+/tests/bin/
+/tests/tmp/
+*.test
+*.out
+
+# Local configuration. Some app.env files are still tracked; they are replaced
+# by .env.example files in stage 2 of the refactor plan.
+app.env
+.env*
+!.env.example
+
+# Web client (Next.js)
+/web/node_modules/
+/web/.next/
+/web/out/
+/web/build/
+/web/coverage/
+/web/next-env.d.ts
+*.tsbuildinfo
+.pnpm-debug.log*
+npm-debug.log*
+.vercel
+*.pem
+
+# OS / editors
+.DS_Store
