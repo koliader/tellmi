@@ -45,30 +45,18 @@ func (s *Service) CreateComment(ctx context.Context, req *pb.CreateCommentReq, p
 	return &comment, nil
 }
 
-// invalidatePostCache drops the cached copy of a post so the next read
-// recounts its comments. A cache failure must not fail the request.
 func (s *Service) invalidatePostCache(ctx context.Context, postID int64) {
 	if err := s.postsCache.DeleteByID(ctx, postID); err != nil {
 		log.Warn().Err(err).Int64("post_id", postID).Msg("failed to invalidate post cache after comment change")
 	}
 }
 
-// ListCommentsByUser returns a page of one member's comments plus the total that
-// matches the filter.
-//
-// The count is returned alongside the page rather than left to the client to
-// infer, because a member with more comments than one page is the normal case
-// rather than the exception, and a tab that cannot say how many there are looks
-// broken.
 func (s *Service) ListCommentsByUser(
 	ctx context.Context,
 	req *pb.ListCommentsByUserReq,
 ) (*[]db.ListCommentsByUserRow, int64, error) {
 	userID, err := uuid.Parse(req.GetUserId())
 	if err != nil {
-		// Not a "no filter" case the way an unparseable posts filter is: there is
-		// no such thing as one member's comments being unfiltered, so a bad id is
-		// a bad request rather than a request for everything.
 		return nil, 0, errsvc.ErrorResponse(codes.InvalidArgument, "invalid user id")
 	}
 

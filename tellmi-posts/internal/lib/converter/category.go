@@ -8,8 +8,6 @@ import (
 )
 
 func ConvertCategory(category db.Category) *pb.Category {
-	// IsFallback goes through a nil check rather than a dereference: the column is
-	// nullable, and every row that is not the reserved one reads NULL.
 	fallback := category.IsFallback != nil && *category.IsFallback
 	return &pb.Category{
 		Id:         category.ID,

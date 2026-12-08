@@ -143,9 +143,6 @@ func (s *Server) CreateComment(ctx context.Context, req *pb.CreateCommentReq) (*
 	return converter.ConvertComment(*comment), nil
 }
 
-// ListCommentsByUser takes no token, matching GetPostByID: a profile is public,
-// so someone reading a page while signed out can still see what its author has
-// written.
 func (s *Server) ListCommentsByUser(ctx context.Context, req *pb.ListCommentsByUserReq) (*pb.ListCommentsByUserRes, error) {
 	rows, total, err := s.comments_service.ListCommentsByUser(ctx, req)
 	if err != nil {
