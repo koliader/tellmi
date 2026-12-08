@@ -51,7 +51,7 @@ func LoadEnv(cfg interface{}) error {
 
 func checkRequired(cfg interface{}) error {
 	val := reflect.ValueOf(cfg)
-	if val.Kind() == reflect.Ptr {
+	if val.Kind() == reflect.Pointer {
 		val = val.Elem()
 	}
 	if val.Kind() != reflect.Struct {

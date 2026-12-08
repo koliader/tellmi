@@ -77,11 +77,19 @@ func TestLoadContainerPath(t *testing.T) {
 	}
 }
 
+func unsetEnv(t *testing.T, keys ...string) {
+	t.Helper()
+	for _, key := range keys {
+		if err := os.Unsetenv(key); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 func TestLoadEnvMissingRequired(t *testing.T) {
 	cleanup := setEnv(t)
 	defer cleanup()
-	os.Unsetenv("TOKEN_KEY")
-	os.Unsetenv("RBM_URL")
+	unsetEnv(t, "TOKEN_KEY", "RBM_URL")
 
 	var cfg envTestCfg
 	err := LoadEnv(&cfg)
@@ -98,7 +106,7 @@ func TestLoadEnvMissingRequired(t *testing.T) {
 func TestLoadEnvOptionalMayBeEmpty(t *testing.T) {
 	cleanup := setEnv(t)
 	defer cleanup()
-	os.Unsetenv("HEALTH_ADDRESS")
+	unsetEnv(t, "HEALTH_ADDRESS")
 
 	var cfg struct {
 		DBSource      string `mapstructure:"DB_SOURCE"`
