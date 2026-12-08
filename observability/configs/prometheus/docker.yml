@@ -1,0 +1,38 @@
+# Prometheus scrape config for the plain-Docker stack.
+#
+# This is deliberately not the Kubernetes one (observability/configs/prometheus/
+# prometheus.yml). That file discovers targets with `kubernetes_sd_configs: role: pod`
+# and relabels pod IPs to the metrics ports, which requires an API server. Outside
+# Kubernetes there are no pods to discover, so it finds nothing and Prometheus starts
+# up reporting zero targets with no error.
+#
+# Static targets by service name instead. The names match the network aliases in
+# run-local.sh, which is what makes them resolvable by Docker's embedded DNS.
+#
+# The ports are the health servers, not the API ports: each service mounts the
+# Prometheus exporter at /metrics on its HEALTH_ADDRESS (8084 users, 8085 posts,
+# 8086 gateway) rather than on its gRPC/HTTP listener.
+global:
+  scrape_interval: 5s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: users-service
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["users:8084"]
+
+  - job_name: posts-service
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["posts:8085"]
+
+  - job_name: gateway-service
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["gateway:8086"]
+
+  - job_name: prometheus
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["localhost:9090"]

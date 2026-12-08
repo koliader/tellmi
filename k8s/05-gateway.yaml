@@ -1,0 +1,121 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tellmi-gateway
+  labels:
+    app: gateway
+spec:
+  replicas: 2
+  minReadySeconds: 5
+  strategy:
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 1
+    type: RollingUpdate
+  selector:
+    matchLabels:
+      app: gateway
+  template:
+    metadata:
+      labels:
+        app: gateway
+    spec:
+      containers:
+        - name: tellmi-gateway
+          image: koliader/tellmi-gateway:v0.1.3
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+            - containerPort: 8086
+          env:
+            - name: SERVER_ADDRESS
+              valueFrom:
+                configMapKeyRef:
+                  name: gateway-config
+                  key: SERVER_ADDRESS
+            - name: HEALTH_ADDRESS
+              valueFrom:
+                configMapKeyRef:
+                  name: gateway-config
+                  key: HEALTH_ADDRESS
+            - name: GIN_MODE
+              valueFrom:
+                configMapKeyRef:
+                  name: gateway-config
+                  key: GIN_MODE
+            - name: USERS_SERVICE_ADDRESS
+              valueFrom:
+                configMapKeyRef:
+                  name: gateway-config
+                  key: USERS_SERVICE_ADDRESS
+            - name: POSTS_SERVICE_ADDRESS
+              valueFrom:
+                configMapKeyRef:
+                  name: gateway-config
+                  key: POSTS_SERVICE_ADDRESS
+            - name: TOKEN_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: users-secret
+                  key: TOKEN_KEY
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: "otel-collector:4317"
+            - name: OTEL_EXPORTER_OTLP_INSECURE
+              value: "true"
+            - name: GOMEMLIMIT
+              value: "768MiB"
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 1
+              memory: 1Gi
+          readinessProbe:
+            tcpSocket:
+              port: 8080
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket:
+              port: 8080
+            initialDelaySeconds: 10
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: gateway-config
+data:
+  SERVER_ADDRESS: "0.0.0.0:8080"
+  GIN_MODE: "release"
+  USERS_SERVICE_ADDRESS: "users-service:8081"
+  POSTS_SERVICE_ADDRESS: "posts-service:8082"
+  HEALTH_ADDRESS: "0.0.0.0:8086"
+  ENVIRONMENT: "docker"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: gateway-service
+spec:
+  # NodePort keeps things simple on minikube: `minikube service gateway-service -p tellmi`
+  # opens it directly in your browser without needing MetalLB/nginx-ingress/tunnel.
+  type: NodePort
+  selector:
+    app: gateway
+  ports:
+    - port: 8080
+      targetPort: 8080
+
+---
+# The external entry point that used to live here has moved to 09-ingress.yaml.
+#
+# It was a catch-all (`/` -> gateway-service, with no host), so once an ingress
+# controller was actually running it claimed every request on the ingress port and
+# left no room for the client. There is now one Ingress that routes `/api` here and
+# everything else to the client, which is also what lets a Cloudflare tunnel publish
+# the whole app on a single port.
+#
+# The NodePort Service above is unchanged and still works on its own, so the gateway
+# stays reachable without going through ingress.

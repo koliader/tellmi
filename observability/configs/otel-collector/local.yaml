@@ -1,0 +1,36 @@
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+exporters:
+  # The collector has to be able to receive telemetry whether or not Tempo and Loki
+  # are running, and the two cannot be expressed in one config: a pipeline naming an
+  # exporter that cannot be reached is a startup error, not a degraded pipeline.
+  #
+  # This file exports to debug only, so it always starts. The full pipeline, with
+  # Tempo and Loki behind it, is observability/configs/otel-collector/config.yaml and
+  # is what the compose stack uses.
+  #
+  # The reason a collector is required at all: the Go services do not treat
+  # telemetry as optional. With no OTEL_EXPORTER_OTLP_ENDPOINT they fall back to
+  # localhost:4317, and the gRPC exporter blocks on connect, so a request waits out
+  # the 30s export timeout and the gateway answers 500. There is no env value that
+  # turns it off -- see tellmi-sdk/otel/otel.go, where the endpoint always resolves
+  # to something. So a collector is part of "running the stack", not an extra.
+  debug:
+    verbosity: basic
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: []
+      exporters: [debug]
+    logs:
+      receivers: [otlp]
+      processors: []
+      exporters: [debug]

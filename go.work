@@ -1,0 +1,9 @@
+go 1.26.5
+
+use (
+	./tellmi-gateway
+	./tellmi-posts
+	./tellmi-sdk
+	./tellmi-tests
+	./tellmi-users
+)

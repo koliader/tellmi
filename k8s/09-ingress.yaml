@@ -1,0 +1,87 @@
+# The single external entry point for the whole app.
+#
+# One host, one port, two upstreams:
+#
+#   /api/*  ->  gateway-service   (prefix stripped)
+#   /*      ->  client-service
+#
+# This exists so a Cloudflare tunnel (or anything else) needs exactly one upstream.
+# A tunnel terminates TLS and forwards a single port, so an app split across two
+# NodePorts cannot be published as one hostname. Routing by path here means the
+# public origin serves the site and its API together, which is also why the client
+# can keep calling same-origin `/api` exactly as it does in development.
+#
+# This replaces the bare `gateway-ingress` that used to live in 05-gateway.yaml.
+# That Ingress was a catch-all (`/` -> gateway) with no host, so it claimed every
+# request on the ingress port; two catch-alls on one port means nginx-ingress picks
+# one and the other silently never matches.
+#
+# WHY THIS IS TWO INGRESSES AND NOT ONE WITH TWO PATHS
+#
+# `rewrite-target` is an annotation on the Ingress, not on an individual path, and
+# nginx applies it to every location generated for that Ingress. With one Ingress
+# carrying both paths, `rewrite-target: /$2` also rewrote the `/` path -- which is a
+# Prefix with no capture groups, so $2 expanded to nothing and *every* request
+# collapsed to `/`. The symptom was deceptive: requests still returned HTTP 200, but
+# `/_next/static/chunks/*.js` came back as the rendered homepage HTML, so the
+# browser failed with "SyntaxError: Unexpected token '<'" on every chunk and the
+# page never hydrated.
+#
+# Separate Ingress objects give each path its own annotations, which is the only
+# way to rewrite one and not the other. nginx-ingress merges the locations for a
+# shared host and prefers the more specific path, so `/api/...` still wins over `/`.
+
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: tellmi-api-ingress
+  annotations:
+    # Strip the /api prefix, so the gateway receives /categories rather than
+    # /api/categories.
+    #
+    # The gateway's own routes have no /api prefix (`/posts`, `/categories`,
+    # `/auth/login`), while the browser calls same-origin `/api/...` to avoid CORS
+    # and keep cookies first-party. Something has to remove the prefix, and doing it
+    # here means the client's own /api rewrite never runs in the cluster -- see the
+    # note on GATEWAY_ORIGIN in 08-client.yaml.
+    #
+    # Using rewrite-target forces the path to be a regex with an
+    # ImplementationSpecific pathType; that is a requirement of the annotation, not
+    # a preference. Group 1 is the boundary slash, group 2 the rest of the path, and
+    # /$2 rebuilds the original minus the prefix.
+    nginx.ingress.kubernetes.io/rewrite-target: /$2
+spec:
+  ingressClassName: nginx
+  rules:
+    - http:
+        paths:
+          # `/api` and `/api/...` both match. The trailing `(/|$)` alternation is
+          # what stops a bare `/api` failing to match and falling through to the
+          # client, which would answer with an HTML 404 page instead of a JSON one.
+          - path: /api(/|$)(.*)
+            pathType: ImplementationSpecific
+            backend:
+              service:
+                name: gateway-service
+                port:
+                  number: 8080
+---
+# Deliberately no rewrite-target. That is the whole point of splitting it out: this
+# Ingress must pass paths through untouched, because `$2` does not exist here and
+# expanding it would collapse every request to `/`.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: tellmi-web-ingress
+spec:
+  ingressClassName: nginx
+  rules:
+    - http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: client-service
+                port:
+                  number: 3000

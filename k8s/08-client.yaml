@@ -1,0 +1,116 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tellmi-client
+  labels:
+    app: client
+spec:
+  # Two, matching the gateway. The standalone Next server holds no state between
+  # requests, so a replica can be replaced at any time without a user noticing.
+  replicas: 2
+  minReadySeconds: 5
+  strategy:
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 1
+    type: RollingUpdate
+  selector:
+    matchLabels:
+      app: client
+  template:
+    metadata:
+      labels:
+        app: client
+    spec:
+      containers:
+        - name: tellmi-client
+          image: koliader/tellmi-client:v0.1.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 3000
+          env:
+            - name: PORT
+              valueFrom:
+                configMapKeyRef:
+                  name: client-config
+                  key: PORT
+            - name: HOSTNAME
+              valueFrom:
+                configMapKeyRef:
+                  name: client-config
+                  key: HOSTNAME
+            # GATEWAY_ORIGIN is deliberately absent.
+            #
+            # It is a build-time value: next.config's rewrites() is evaluated by
+            # `next build` and baked into .next/routes-manifest.json, so setting it
+            # here would be silently ignored. It is compiled into the image as
+            # http://gateway-service:8080 instead, which means changing where the
+            # gateway lives requires rebuilding the client image.
+            #
+            # NEXT_PUBLIC_API_URL is baked the same way and is likewise absent here.
+            - name: GOMEMLIMIT
+              value: "768MiB"
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 1
+              memory: 1Gi
+          # Probing `/` because the standalone server exposes no health endpoint.
+          #
+          # It is a heavier probe than a static asset -- the root renders the home
+          # page -- so the periods are generous. A cheaper alternative would be a
+          # /robots.txt from public/, which the server answers without rendering.
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 3000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 3000
+            # Longer than readiness, so a slow first render is not mistaken for a
+            # dead process and the pod is not killed while still starting.
+            initialDelaySeconds: 30
+            periodSeconds: 20
+            failureThreshold: 3
+          securityContext:
+            # uid/gid 1000 is the `node` user the image already runs as, stated
+            # numerically because runAsNonRoot cannot verify a *named* user: with
+            # only `runAsNonRoot: true` the kubelet refuses to start the container,
+            # reporting "image has non-numeric user (node), cannot verify user is
+            # non-root". Giving the number satisfies both the check and the intent.
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: client-config
+data:
+  PORT: "3000"
+  # 0.0.0.0 rather than localhost: the standalone server binds localhost by
+  # default, which no Service can reach.
+  HOSTNAME: "0.0.0.0"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: client-service
+spec:
+  # NodePort for the same reason as gateway-service: it is what actually works on
+  # minikube here. The `gateway-ingress` in 05-gateway.yaml needs the ingress
+  # addon enabled, and without it that Ingress has no controller and no address --
+  # so NodePort is the working path, not a fallback.
+  #   minikube -p tellmi service client-service
+  type: NodePort
+  selector:
+    app: client
+  ports:
+    - port: 3000
+      targetPort: 3000
