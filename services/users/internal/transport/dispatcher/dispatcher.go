@@ -21,6 +21,10 @@ const (
 	DefaultRetention       = 24 * time.Hour
 	DefaultBackoffInitial  = 500 * time.Millisecond
 	DefaultBackoffMax      = 10 * time.Second
+	// DefaultBatchTimeout bounds one batch: claiming events, publishing them
+	// and marking them sent all happen inside one transaction, so a stalled
+	// broker must not keep it, and its row locks, open indefinitely.
+	DefaultBatchTimeout = 30 * time.Second
 )
 
 type Config struct {
@@ -30,6 +34,7 @@ type Config struct {
 	Retention       time.Duration
 	BackoffInitial  time.Duration
 	BackoffMax      time.Duration
+	BatchTimeout    time.Duration
 	// MeterProvider supplies the metric meter for the outbox gauge. When nil,
 	// a noop meter is used so the dispatcher stays testable without OTel.
 	MeterProvider metric.MeterProvider
@@ -61,6 +66,9 @@ func New(store db.Store, sender rabbitmq.MessageSender, cfg Config) *Dispatcher 
 	}
 	if cfg.BackoffMax <= 0 {
 		cfg.BackoffMax = DefaultBackoffMax
+	}
+	if cfg.BatchTimeout <= 0 {
+		cfg.BatchTimeout = DefaultBatchTimeout
 	}
 	meter := noop.NewMeterProvider().Meter("tellmi/outbox")
 	if cfg.MeterProvider != nil {
@@ -146,6 +154,9 @@ func (d *Dispatcher) dispatchLoop(ctx context.Context) {
 func (d *Dispatcher) dispatchOnce(ctx context.Context) (int, bool) {
 	hadFailure := false
 	published := 0
+
+	ctx, cancel := context.WithTimeout(ctx, d.cfg.BatchTimeout)
+	defer cancel()
 
 	err := d.store.ExecTx(ctx, func(q *db.Queries) error {
 		events, err := q.ListUnpublishedOutboxEvents(ctx, d.cfg.BatchSize)

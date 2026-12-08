@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"time"
 
 	db "github.com/koliader/tellmi-posts/internal/store/db/sqlc"
 
@@ -11,6 +12,10 @@ import (
 	sdkrabbitmq "github.com/koliader/tellmi-sdk/rabbitmq"
 	"github.com/rs/zerolog/log"
 )
+
+// messageTimeout bounds the database and cache work for one event. A timed
+// out event is not a permanent failure, so it is requeued and retried.
+const messageTimeout = 30 * time.Second
 
 // classify decides whether a handler failure is permanent (reject, no
 // requeue) or transient (requeue). Duplicate/missing-user outcomes from the
@@ -30,6 +35,8 @@ func ConsumeUpdateUser(ctx context.Context, client *sdkrabbitmq.Client, handler 
 		if err := json.Unmarshal(body, &messageBody); err != nil {
 			return fmt.Errorf("%w: %v", sdkrabbitmq.ErrReject, err)
 		}
+		ctx, cancel := context.WithTimeout(ctx, messageTimeout)
+		defer cancel()
 		if err := handler(ctx, messageBody); err != nil {
 			return classify(err)
 		}
@@ -44,6 +51,8 @@ func ConsumeUserCreated(ctx context.Context, client *sdkrabbitmq.Client, handler
 		if err := json.Unmarshal(body, &messageBody); err != nil {
 			return fmt.Errorf("%w: %v", sdkrabbitmq.ErrReject, err)
 		}
+		ctx, cancel := context.WithTimeout(ctx, messageTimeout)
+		defer cancel()
 		if err := handler(ctx, messageBody); err != nil {
 			return classify(err)
 		}

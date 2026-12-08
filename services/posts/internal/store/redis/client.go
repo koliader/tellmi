@@ -57,6 +57,12 @@ func New(ctx context.Context, cfg Config) *Client {
 		Addr:     cfg.Addr,
 		Password: cfg.Password,
 		DB:       cfg.DB,
+		// go-redis's own defaults, spelled out: every command is bounded even
+		// when the caller's context has no deadline, such as the cache work
+		// done for a RabbitMQ event.
+		DialTimeout:  5 * time.Second,
+		ReadTimeout:  3 * time.Second,
+		WriteTimeout: 3 * time.Second,
 	}
 
 	client := redis.NewClient(opts)
