@@ -7,7 +7,7 @@
 # up reporting zero targets with no error.
 #
 # Static targets by service name instead. The names match the network aliases in
-# run-local.sh, which is what makes them resolvable by Docker's embedded DNS.
+# deploy/local/compose.yaml (compose service names), which Docker's embedded DNS resolves.
 #
 # The ports are the health servers, not the API ports: each service mounts the
 # Prometheus exporter at /metrics on its HEALTH_ADDRESS (8084 users, 8085 posts,

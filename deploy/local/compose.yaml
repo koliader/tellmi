@@ -1,0 +1,186 @@
+# The whole Tellmi stack for local development. Run it through the Makefile:
+#
+#   make run                     build and start (telemetry on)
+#   OBSERVABILITY=0 make run     same, without tempo/loki/prometheus/collector
+#   make ps | make logs | make stop | make reset
+#
+# Why it is shaped this way is in docs/local-stack.md.
+
+name: tellmi
+
+x-go-env: &go-env
+  ENVIRONMENT: docker
+  # Dev-only signing key (at least 32 characters), shared by every service that
+  # issues or checks tokens. Same placeholder as the app.env.example files.
+  TOKEN_KEY: dev-only-signing-key-change-me-0123456789
+  # Telemetry is off unless the Makefile turns it on; an explicit "true" wins
+  # over the endpoint, so the services never wait on a collector that is not there.
+  OTEL_SDK_DISABLED: ${OTEL_SDK_DISABLED:-true}
+  OTEL_EXPORTER_OTLP_ENDPOINT: otel-collector:4317
+  OTEL_EXPORTER_OTLP_INSECURE: "true"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: root
+      POSTGRES_PASSWORD: secret
+      POSTGRES_DB: tellmi_users
+    ports: ["5434:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./init-databases.sh:/docker-entrypoint-initdb.d/10-create-posts-db.sh:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "root", "-d", "tellmi_users"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  rabbitmq:
+    image: rabbitmq:4.3.4-management-alpine
+    ports: ["5672:5672", "15672:15672"]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  redis:
+    image: redis:8.10.0-alpine
+    ports: ["6379:6379"]
+    restart: unless-stopped
+
+  # One-shot: the same migrate binary and migrations as the k8s initContainers,
+  # from the service's own image. `up` is a no-op when already current.
+  migrate-users:
+    image: tellmi/users:local
+    pull_policy: never
+    entrypoint: ["migrate", "-path", "/app/migration", "-database",
+                 "postgresql://root:secret@postgres:5432/tellmi_users?sslmode=disable", "up"]
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: "no"
+
+  migrate-posts:
+    image: tellmi/posts:local
+    pull_policy: never
+    entrypoint: ["migrate", "-path", "/app/migration", "-database",
+                 "postgresql://root:secret@postgres:5432/tellmi_posts?sslmode=disable", "up"]
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: "no"
+
+  users:
+    image: tellmi/users:local
+    build: { context: ../.., dockerfile: services/Dockerfile, args: { SERVICE: users } }
+    environment:
+      <<: *go-env
+      DB_SOURCE: postgresql://root:secret@postgres:5432/tellmi_users?sslmode=disable
+      SERVER_ADDRESS: 0.0.0.0:8081
+      HEALTH_ADDRESS: 0.0.0.0:8084
+      ACCESS_TOKEN_DURATION: 15m
+      REFRESH_TOKEN_DURATION: 720h
+      RBM_URL: amqp://guest:guest@rabbitmq:5672/
+    depends_on:
+      migrate-users: { condition: service_completed_successfully }
+      rabbitmq: { condition: service_healthy }
+    restart: unless-stopped
+
+  posts:
+    image: tellmi/posts:local
+    build: { context: ../.., dockerfile: services/Dockerfile, args: { SERVICE: posts } }
+    environment:
+      <<: *go-env
+      DB_SOURCE: postgresql://root:secret@postgres:5432/tellmi_posts?sslmode=disable
+      SERVER_ADDRESS: 0.0.0.0:8082
+      HEALTH_ADDRESS: 0.0.0.0:8085
+      RBM_URL: amqp://guest:guest@rabbitmq:5672/
+      REDIS_URL: redis:6379
+    depends_on:
+      migrate-posts: { condition: service_completed_successfully }
+      rabbitmq: { condition: service_healthy }
+      redis: { condition: service_started }
+    restart: unless-stopped
+
+  gateway:
+    image: tellmi/gateway:local
+    build:
+      { context: ../.., dockerfile: services/Dockerfile, target: service, args: { SERVICE: gateway } }
+    environment:
+      <<: *go-env
+      SERVER_ADDRESS: 0.0.0.0:8080
+      HEALTH_ADDRESS: 0.0.0.0:8086
+      GIN_MODE: release
+      USERS_SERVICE_ADDRESS: users:8081
+      POSTS_SERVICE_ADDRESS: posts:8082
+    ports: ["8080:8080"]
+    networks:
+      default:
+        # The client image has the gateway address compiled in as gateway-service,
+        # the name of the Kubernetes Service; the alias makes it resolve here too.
+        aliases: [gateway-service]
+    depends_on: [users, posts]
+    restart: unless-stopped
+
+  client:
+    image: tellmi/client:local
+    build: { context: ../../web }
+    environment:
+      PORT: "3000"
+      HOSTNAME: 0.0.0.0
+      NODE_ENV: production
+    ports: ["3000:3000"]
+    depends_on: [gateway]
+    restart: unless-stopped
+
+  # --- observability (profile) ---------------------------------------------
+
+  tempo:
+    profiles: [observability]
+    image: grafana/tempo:2.7.1
+    command: ["-config.file=/etc/tempo/config.yaml"]
+    ports: ["3200:3200", "9095:9095"]
+    volumes:
+      - ../observability/configs/tempo/config.yaml:/etc/tempo/config.yaml:ro
+      - tempo:/var/tempo
+    restart: unless-stopped
+
+  loki:
+    profiles: [observability]
+    image: grafana/loki:3.6.0
+    command: ["-config.file=/etc/loki/config.yaml"]
+    user: "0:0"
+    ports: ["3100:3100"]
+    volumes:
+      - ../observability/configs/loki/config.yaml:/etc/loki/config.yaml:ro
+      - loki:/loki
+    restart: unless-stopped
+
+  prometheus:
+    profiles: [observability]
+    image: prom/prometheus:v3.6.0
+    command: ["--config.file=/etc/prometheus/prometheus.yml"]
+    ports: ["9091:9090"]
+    volumes:
+      - ../observability/configs/prometheus/docker.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus:/prometheus
+    restart: unless-stopped
+
+  otel-collector:
+    profiles: [observability]
+    image: otel/opentelemetry-collector-contrib:0.131.0
+    command: ["--config=/etc/otelcol/config.yaml"]
+    ports: ["4317:4317", "4318:4318"]
+    volumes:
+      - ../observability/configs/otel-collector/config.yaml:/etc/otelcol/config.yaml:ro
+    depends_on: [tempo, loki]
+    restart: unless-stopped
+
+volumes:
+  # Named explicitly so the data from the former run-local.sh setup is reused.
+  pgdata: { name: tellmi-pg16 }
+  tempo: { name: tellmi-tempo }
+  loki: { name: tellmi-loki }
+  prometheus: { name: tellmi-prometheus }

@@ -2,11 +2,12 @@ GO_MODULES := pkg services/gateway services/posts services/users tests
 SQLC_SERVICES := services/users services/posts
 GOLANGCI_LINT := go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
 
-LOCAL_STACK := deploy/local/run-local.sh
-# Image tags live in run-local.sh, which runs them; read them from there.
-image_tag = $(shell sed -n 's/^$(1)_IMG="\(.*\)"/\1/p' $(LOCAL_STACK))
+COMPOSE := docker compose -f deploy/local/compose.yaml
+# Telemetry backends start with the stack unless OBSERVABILITY=0.
+OBSERVABILITY ?= 1
+STACK_ENV := $(if $(filter 1,$(OBSERVABILITY)),COMPOSE_PROFILES=observability OTEL_SDK_DISABLED=false,OTEL_SDK_DISABLED=true)
 
-.PHONY: env build build-go build-web test lint lint-go lint-web images run stop proto sqlc
+.PHONY: env build build-go build-web test lint lint-go lint-web images run stop ps logs reset proto sqlc
 
 ENV_TEMPLATES := $(wildcard services/*/app.env.example tests/app.env.example)
 
@@ -38,17 +39,25 @@ lint-web:
 	cd web && pnpm lint
 
 images:
-	docker build -f services/Dockerfile --build-arg SERVICE=users -t $(call image_tag,USERS) .
-	docker build -f services/Dockerfile --build-arg SERVICE=posts -t $(call image_tag,POSTS) .
-	docker build -f services/Dockerfile --build-arg SERVICE=gateway --target service -t $(call image_tag,GATEWAY) .
-	docker build -t $(call image_tag,CLIENT) web
+	$(COMPOSE) build
 
-# Expects the shared `rbm` and `redis` containers to be running (see run-local.sh).
-run: images
-	OBSERVABILITY=$${OBSERVABILITY:-1} $(LOCAL_STACK)
+# Builds, migrates and starts everything; returns once the services are up.
+run:
+	$(STACK_ENV) $(COMPOSE) up -d --build --wait
 
+ps:
+	$(COMPOSE) --profile observability ps
+
+logs:
+	$(COMPOSE) --profile observability logs -f $(SERVICE)
+
+# Stops and removes the containers; data volumes are kept.
 stop:
-	$(LOCAL_STACK) stop
+	$(COMPOSE) --profile observability down
+
+# Like stop, and also deletes the database and telemetry volumes.
+reset:
+	$(COMPOSE) --profile observability down -v
 
 proto:
 	$(MAKE) -C pkg protoc
