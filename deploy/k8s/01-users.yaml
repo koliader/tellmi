@@ -1,9 +1,9 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: posts-microservice
+  name: users-microservice
   labels:
-    app: posts-microservice
+    app: users-microservice
 spec:
   replicas: 3
   minReadySeconds: 5
@@ -14,15 +14,15 @@ spec:
     type: RollingUpdate
   selector:
     matchLabels:
-      app: posts-microservice
+      app: users-microservice
   template:
     metadata:
       labels:
-        app: posts-microservice
+        app: users-microservice
     spec:
       initContainers:
         - name: migrate
-          image: koliader/tellmi-posts:v0.1.4
+          image: koliader/tellmi-users:v0.1.3
           imagePullPolicy: IfNotPresent
           command:
             [
@@ -34,63 +34,58 @@ spec:
             - name: DB_SOURCE
               valueFrom:
                 secretKeyRef:
-                  name: posts-secret
+                  name: users-secret
                   key: DB_SOURCE
           volumeMounts:
             - name: migration-files
               mountPath: /app/migration
       containers:
-        - name: tellmi-posts
-          image: koliader/tellmi-posts:v0.1.4
+        - name: tellmi-users
+          image: koliader/tellmi-users:v0.1.3
           imagePullPolicy: IfNotPresent
           ports:
-            - containerPort: 8082
+            - containerPort: 8081
           env:
             - name: SERVER_ADDRESS
               valueFrom:
                 configMapKeyRef:
-                  name: posts-config
+                  name: users-config
                   key: SERVER_ADDRESS
-            - name: GIN_MODE
+            - name: ACCESS_TOKEN_DURATION
               valueFrom:
                 configMapKeyRef:
-                  name: posts-config
-                  key: GIN_MODE
+                  name: users-config
+                  key: ACCESS_TOKEN_DURATION
+            - name: REFRESH_TOKEN_DURATION
+              valueFrom:
+                configMapKeyRef:
+                  name: users-config
+                  key: REFRESH_TOKEN_DURATION
             - name: HEALTH_ADDRESS
               valueFrom:
                 configMapKeyRef:
-                  name: posts-config
+                  name: users-config
                   key: HEALTH_ADDRESS
             - name: RBM_URL
               valueFrom:
                 configMapKeyRef:
-                  name: posts-config
+                  name: users-config
                   key: RBM_URL
+            - name: GIN_MODE
+              valueFrom:
+                configMapKeyRef:
+                  name: users-config
+                  key: GIN_MODE
             - name: DB_SOURCE
               valueFrom:
                 secretKeyRef:
-                  name: posts-secret
+                  name: users-secret
                   key: DB_SOURCE
             - name: TOKEN_KEY
               valueFrom:
                 secretKeyRef:
                   name: users-secret
                   key: TOKEN_KEY
-            - name: ACCESS_TOKEN_DURATION
-              valueFrom:
-                configMapKeyRef:
-                  name: posts-config
-                  key: ACCESS_TOKEN_DURATION
-            - name: REDIS_URL
-              valueFrom:
-                configMapKeyRef:
-                  name: posts-config
-                  key: REDIS_URL
-            - name: REDIS_DB_NUMBER
-              valueFrom:
-                configMapKeyRef:
-                  name: posts-config
-                  key: REDIS_DB_NUMBER
             - name: OTEL_EXPORTER_OTLP_ENDPOINT
               value: "otel-collector:4317"
             - name: OTEL_EXPORTER_OTLP_INSECURE
@@ -105,55 +100,55 @@ spec:
               cpu: 100m
               memory: 128Mi
             limits:
-              cpu: 1
+              cpu: 2
               memory: 1Gi
           readinessProbe:
             tcpSocket:
-              port: 8082
+              port: 8081
             initialDelaySeconds: 3
             periodSeconds: 5
           livenessProbe:
             tcpSocket:
-              port: 8082
+              port: 8081
             initialDelaySeconds: 10
             periodSeconds: 10
       volumes:
         - name: migration-files
           configMap:
-            name: posts-migrations-config
+            name: users-migrations-config
       # Create this ConfigMap BEFORE applying this file:
-      # kubectl create configmap posts-migrations-config --from-file=tellmi-posts/internal/store/db/migration
+      # kubectl create configmap users-migrations-config --from-file=services/users/internal/store/db/migration
 ---
 apiVersion: v1
 kind: Secret
 metadata:
-  name: posts-secret
+  name: users-secret
 type: Opaque
 stringData:
-  DB_SOURCE: "postgresql://root:secret@posts-postgres-service:5432/tellmi_posts?sslmode=disable"
+  DB_SOURCE: "postgresql://root:secret@users-postgres-service:5432/tellmi_users?sslmode=disable"
+  TOKEN_KEY: "LLSzBzgxrL4iJ+pbsHHMCGQif1VwPe/FMD3ZWMLg4K4="
 ---
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: posts-config
+  name: users-config
 data:
-  SERVER_ADDRESS: "0.0.0.0:8082"
+  SERVER_ADDRESS: "0.0.0.0:8081"
   GIN_MODE: "release"
-  HEALTH_ADDRESS: "0.0.0.0:8085"
-  RBM_URL: "amqp://guest:guest@rabbitmq:5672/"
   ACCESS_TOKEN_DURATION: "720h"
+  REFRESH_TOKEN_DURATION: "720h"
+  HEALTH_ADDRESS: "0.0.0.0:8084"
+  RBM_URL: "amqp://guest:guest@rabbitmq:5672/"
   ENVIRONMENT: "docker"
-  REDIS_URL: "redis:6379"
-  REDIS_DB_NUMBER: "2"
 ---
 apiVersion: v1
 kind: Service
 metadata:
-  name: posts-service
+  name: users-service
 spec:
   clusterIP: None
   selector:
-    app: posts-microservice
+    app: users-microservice
   ports:
-    - port: 8082
-      targetPort: 8082
+    - port: 8081
+      targetPort: 8081

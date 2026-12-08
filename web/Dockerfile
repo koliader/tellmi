@@ -1,7 +1,7 @@
 # Multi-stage build for the Next.js client.
 #
 # Build with this directory as the context:
-#   docker build -t koliader/tellmi-client:v0.1.0 tellmi-client
+#   docker build -t koliader/tellmi-client:v0.1.0 web
 #
 # Not the repo root, unlike the three Go services. The client needs none of their
 # sources, their compiled binaries or their module caches, and sending those to

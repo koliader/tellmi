@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# Run from the k8s/ directory. Assumes minikube profile "tellmi" is running.
+# Run from the deploy/k8s/ directory. Assumes minikube profile "tellmi" is running.
 #
 # App images (koliader/tellmi-users, tellmi-posts, tellmi-gateway) are pulled
 # from Docker Hub (imagePullPolicy defaults to IfNotPresent). If you prefer
 # locally built images, build them into minikube first via:
 #   eval $(minikube -p tellmi docker-env)
-#   docker build -f tellmi-users/Dockerfile   -t koliader/tellmi-users:v0.1.0   .
-#   docker build -f tellmi-posts/Dockerfile   -t koliader/tellmi-posts:v0.1.0   .
-#   docker build -f tellmi-gateway/Dockerfile -t koliader/tellmi-gateway:v0.1.0 .
+#   docker build -f services/users/Dockerfile -t koliader/tellmi-users:v0.1.0   .
+#   docker build -f services/posts/Dockerfile -t koliader/tellmi-posts:v0.1.0   .
+#   docker build -f services/gateway/Dockerfile -t koliader/tellmi-gateway:v0.1.0 .
 # The client builds from its own directory instead, since it needs nothing from
 # the repo root:
-#   docker build -t koliader/tellmi-client:v0.1.0 tellmi-client
+#   docker build -t koliader/tellmi-client:v0.1.0 web
 # For a fast first run, pre-load the public images from host docker:
 #   minikube -p tellmi image load postgres:16-alpine rabbitmq:4.3.4-management-alpine \
 #     grafana/grafana:11.6.0 prom/prometheus:v3.6.0 grafana/tempo:2.7.1 \
@@ -18,10 +18,10 @@
 set -euo pipefail
 
 # Resolve paths relative to this script's location and to the repo root
-# (one level up from this k8s/ directory), so it works no matter which
+# (two levels up, from deploy/k8s/), so it works no matter which
 # directory you call it from.
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
 # Wait for a deployment to become Available, polling up to TIMEOUT seconds.
 # First-run image pulls (or slow registries) can take a few minutes, so the
@@ -46,11 +46,11 @@ wait_for_avail() {
 # declared inline in the manifests via stringData (no base64 needed).
 
 echo "==> Migration ConfigMaps"
-kubectl create configmap users-migrations-config --from-file="$REPO_ROOT/tellmi-users/internal/store/db/migration" --dry-run=client -o yaml | kubectl apply -f -
-kubectl create configmap posts-migrations-config --from-file="$REPO_ROOT/tellmi-posts/internal/store/db/migration" --dry-run=client -o yaml | kubectl apply -f -
+kubectl create configmap users-migrations-config --from-file="$REPO_ROOT/services/users/internal/store/db/migration" --dry-run=client -o yaml | kubectl apply -f -
+kubectl create configmap posts-migrations-config --from-file="$REPO_ROOT/services/posts/internal/store/db/migration" --dry-run=client -o yaml | kubectl apply -f -
 
 echo "==> Observability ConfigMaps (adjust source paths if your layout differs)"
-OBS_ROOT="$REPO_ROOT/observability"
+OBS_ROOT="$REPO_ROOT/deploy/observability"
 kubectl create configmap otel-collector-config --from-file="$OBS_ROOT/configs/otel-collector/config.yaml" --dry-run=client -o yaml | kubectl apply -f -
 kubectl create configmap prometheus-config       --from-file="$OBS_ROOT/configs/prometheus/prometheus.yml" --dry-run=client -o yaml | kubectl apply -f -
 kubectl create configmap tempo-config             --from-file="$OBS_ROOT/configs/tempo/config.yaml"         --dry-run=client -o yaml | kubectl apply -f -

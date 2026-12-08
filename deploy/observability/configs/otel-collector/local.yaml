@@ -19,7 +19,7 @@ exporters:
   # telemetry as optional. With no OTEL_EXPORTER_OTLP_ENDPOINT they fall back to
   # localhost:4317, and the gRPC exporter blocks on connect, so a request waits out
   # the 30s export timeout and the gateway answers 500. There is no env value that
-  # turns it off -- see tellmi-sdk/otel/otel.go, where the endpoint always resolves
+  # turns it off -- see pkg/otel/otel.go, where the endpoint always resolves
   # to something. So a collector is part of "running the stack", not an extra.
   debug:
     verbosity: basic

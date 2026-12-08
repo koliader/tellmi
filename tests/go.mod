@@ -11,7 +11,7 @@ require (
 	github.com/stretchr/testify v1.11.1
 )
 
-replace github.com/koliader/tellmi-sdk => ../tellmi-sdk
+replace github.com/koliader/tellmi-sdk => ../pkg
 
 require (
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect

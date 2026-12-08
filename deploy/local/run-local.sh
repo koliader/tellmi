@@ -21,13 +21,13 @@
 # instance bought isolation that PostgreSQL already provides per-database, at the
 # cost of another 400MB of RAM and another thing that can fail to start.
 #
-# For the Kubernetes equivalent see k8s/apply-all.sh, which does run two instances,
+# For the Kubernetes equivalent see deploy/k8s/apply-all.sh, which does run two instances,
 # because there a StatefulSet per database is the more conventional shape and the
 # separation is the point of running the two services independently.
 set -euo pipefail
 
 # Resolved so mounted config can be addressed absolutely; runnable from any directory.
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
 # NOT "tellmi". minikube creates a Docker network named after the profile, so a
 # profile called "tellmi" already owns that name -- and an earlier version of this
@@ -88,7 +88,7 @@ POSTS_DSN="postgresql://root:secret@pg16:5432/tellmi_posts?sslmode=disable"
 
 # Telemetry is off by default here, and the whole observability stack with it.
 #
-# The SDK decides its mode from the environment (tellmi-sdk/otel/otel.go): with
+# The SDK decides its mode from the environment (pkg/otel/otel.go): with
 # OTEL_SDK_DISABLED set it installs no exporters at all, so there is no collector to
 # reach and nothing to wait for. Before that switch existed the endpoint defaulted to
 # localhost:4317, the exporter blocked on connect, and every request through the
@@ -172,7 +172,7 @@ adopt_shared() {
 }
 
 need_image() {
-  docker image inspect "$1" >/dev/null 2>&1 || die "missing image $1 -- build it first, see k8s/apply-all.sh"
+  docker image inspect "$1" >/dev/null 2>&1 || die "missing image $1 -- build it first, see deploy/k8s/apply-all.sh"
 }
 
 # --- infra ------------------------------------------------------------------
@@ -227,7 +227,7 @@ start_infra() {
       -e POSTGRES_DB=tellmi_users \
       -p "$PG_PORT:5432" \
       -v "$PG_VOL:/var/lib/postgresql/data" \
-      -v "$REPO_ROOT/docker/init-databases.sh:/docker-entrypoint-initdb.d/10-create-posts-db.sh:ro" \
+      -v "$REPO_ROOT/deploy/local/init-databases.sh:/docker-entrypoint-initdb.d/10-create-posts-db.sh:ro" \
       --health-cmd 'pg_isready -U root -d tellmi_users' \
       --health-interval 3s --health-timeout 3s --health-retries 20 \
       postgres:16-alpine >/dev/null
@@ -257,7 +257,7 @@ start_infra() {
       --network-alias tempo \
       --restart unless-stopped \
       -p 3200:3200 -p 9095:9095 \
-      -v "$REPO_ROOT/observability/configs/tempo/config.yaml:/etc/tempo/config.yaml:ro" \
+      -v "$REPO_ROOT/deploy/observability/configs/tempo/config.yaml:/etc/tempo/config.yaml:ro" \
       -v "$TEMPO_VOL:/var/tempo" \
       grafana/tempo:2.7.1 \
       -config.file=/etc/tempo/config.yaml >/dev/null
@@ -268,7 +268,7 @@ start_infra() {
       --network-alias loki \
       --restart unless-stopped \
       -p 3100:3100 \
-      -v "$REPO_ROOT/observability/configs/loki/config.yaml:/etc/loki/config.yaml:ro" \
+      -v "$REPO_ROOT/deploy/observability/configs/loki/config.yaml:/etc/loki/config.yaml:ro" \
       -v "$LOKI_VOL:/loki" \
       --user 0:0 \
       grafana/loki:3.6.0 \
@@ -281,7 +281,7 @@ start_infra() {
     docker run -d --name tellmi-prometheus --network "$NETWORK" \
       --restart unless-stopped \
       -p "$PROM_PORT:9090" \
-      -v "$REPO_ROOT/observability/configs/prometheus/docker.yml:/etc/prometheus/prometheus.yml:ro" \
+      -v "$REPO_ROOT/deploy/observability/configs/prometheus/docker.yml:/etc/prometheus/prometheus.yml:ro" \
       -v "$PROM_VOL:/prometheus" \
       prom/prometheus:v3.6.0 \
       --config.file=/etc/prometheus/prometheus.yml >/dev/null
@@ -291,7 +291,7 @@ start_infra() {
     docker rm -f tellmi-otel-collector >/dev/null 2>&1 || true
     docker run -d --name tellmi-otel-collector --network "$NETWORK" --restart unless-stopped \
       -p 4317:4317 -p 4318:4318 \
-      -v "$REPO_ROOT/observability/configs/otel-collector/config.yaml:/etc/otelcol/config.yaml:ro" \
+      -v "$REPO_ROOT/deploy/observability/configs/otel-collector/config.yaml:/etc/otelcol/config.yaml:ro" \
       otel/opentelemetry-collector-contrib:0.131.0 \
       --config=/etc/otelcol/config.yaml >/dev/null
     echo "  started tellmi-otel-collector (traces -> tempo, logs -> loki)"
