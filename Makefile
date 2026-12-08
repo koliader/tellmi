@@ -6,7 +6,15 @@ LOCAL_STACK := deploy/local/run-local.sh
 # Image tags live in run-local.sh, which runs them; read them from there.
 image_tag = $(shell sed -n 's/^$(1)_IMG="\(.*\)"/\1/p' $(LOCAL_STACK))
 
-.PHONY: build build-go build-web test lint lint-go lint-web images run stop proto sqlc
+.PHONY: env build build-go build-web test lint lint-go lint-web images run stop proto sqlc
+
+ENV_TEMPLATES := $(wildcard services/*/app.env.example tests/app.env.example)
+
+# Creates each missing app.env from its app.env.example; never overwrites.
+env: $(ENV_TEMPLATES:.example=)
+
+%/app.env: | %/app.env.example
+	cp $*/app.env.example $@
 
 build: build-go build-web
 

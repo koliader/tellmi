@@ -7,8 +7,7 @@
 *.test
 *.out
 
-# Local configuration. Some app.env files are still tracked; they are replaced
-# by .env.example files in stage 2 of the refactor plan.
+# Local configuration; the committed templates are *.example (make env).
 app.env
 .env*
 !.env.example
