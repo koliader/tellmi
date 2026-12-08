@@ -75,13 +75,6 @@ type EnsureFallbackCategoryParams struct {
 	Color string `json:"color"`
 }
 
-// The fallback is addressed by name, never by a hardcoded id, so the id stays
-// owned by the identity column. Created on demand rather than assumed to exist:
-// an admin is free to delete it like any other category, and the next deletion
-// that needs somewhere to put its posts simply makes it again. The `DO UPDATE`
-// is a deliberate no-op (it rewrites the name with the value it already has) so
-// that RETURNING yields the existing row instead of returning nothing on
-// conflict.
 func (q *Queries) EnsureFallbackCategory(ctx context.Context, arg EnsureFallbackCategoryParams) (int64, error) {
 	row := q.db.QueryRow(ctx, ensureFallbackCategory, arg.Name, arg.Color)
 	var id int64
