@@ -1,0 +1,15 @@
+# Build context for services/Dockerfile is the repository root; the web client
+# builds from web/ with its own .dockerignore.
+.git
+web
+deploy
+docs
+tests
+proto
+**/app.env
+**/.env
+**/tmp
+**/bin
+**/pprof
+**/*.test
+**/*.out

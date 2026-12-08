@@ -5,9 +5,9 @@
 # from Docker Hub (imagePullPolicy defaults to IfNotPresent). If you prefer
 # locally built images, build them into minikube first via:
 #   eval $(minikube -p tellmi docker-env)
-#   docker build -f services/users/Dockerfile -t koliader/tellmi-users:v0.1.0   .
-#   docker build -f services/posts/Dockerfile -t koliader/tellmi-posts:v0.1.0   .
-#   docker build -f services/gateway/Dockerfile -t koliader/tellmi-gateway:v0.1.0 .
+#   docker build -f services/Dockerfile --build-arg SERVICE=users -t koliader/tellmi-users:v0.1.0 .
+#   docker build -f services/Dockerfile --build-arg SERVICE=posts -t koliader/tellmi-posts:v0.1.0 .
+#   docker build -f services/Dockerfile --build-arg SERVICE=gateway --target service -t koliader/tellmi-gateway:v0.1.0 .
 # The client builds from its own directory instead, since it needs nothing from
 # the repo root:
 #   docker build -t koliader/tellmi-client:v0.1.0 web

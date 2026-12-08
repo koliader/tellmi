@@ -38,9 +38,9 @@ lint-web:
 	cd web && pnpm lint
 
 images:
-	docker build -f services/users/Dockerfile -t $(call image_tag,USERS) .
-	docker build -f services/posts/Dockerfile -t $(call image_tag,POSTS) .
-	docker build -f services/gateway/Dockerfile -t $(call image_tag,GATEWAY) .
+	docker build -f services/Dockerfile --build-arg SERVICE=users -t $(call image_tag,USERS) .
+	docker build -f services/Dockerfile --build-arg SERVICE=posts -t $(call image_tag,POSTS) .
+	docker build -f services/Dockerfile --build-arg SERVICE=gateway --target service -t $(call image_tag,GATEWAY) .
 	docker build -t $(call image_tag,CLIENT) web
 
 # Expects the shared `rbm` and `redis` containers to be running (see run-local.sh).
