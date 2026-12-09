@@ -21,7 +21,7 @@ type Store interface {
 
 // Cache holds the feed and individual posts in Redis.
 type Cache interface {
-	GetFeed(ctx context.Context, limit int, offset int) ([]*domain.PostRow, bool, error)
+	GetFeed(ctx context.Context, limit int, offset int, total int64) ([]*domain.PostRow, bool, error)
 	SetFeed(ctx context.Context, posts []*domain.PostRow) error
 	PrependPost(ctx context.Context, post *domain.PostRow) error
 	DeleteFeed(ctx context.Context) error

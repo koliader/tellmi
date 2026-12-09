@@ -72,7 +72,7 @@ type fakeCache struct {
 
 func newFakeCache() *fakeCache { return &fakeCache{byID: map[int64]*domain.PostRow{}} }
 
-func (c *fakeCache) GetFeed(_ context.Context, limit, offset int) ([]*domain.PostRow, bool, error) {
+func (c *fakeCache) GetFeed(_ context.Context, limit, offset int, _ int64) ([]*domain.PostRow, bool, error) {
 	if !c.feedFound {
 		return nil, false, nil
 	}

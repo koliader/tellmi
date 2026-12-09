@@ -49,22 +49,25 @@ func postByIDKey(id int64) string {
 // Feed
 
 // GetFeed returns the posts in the feed window [offset, offset+limit).
-// found is false when the feed is not yet populated to FeedDepth or the
-// requested window falls outside it, in which case the caller should refill
-// the feed from PostgreSQL.
+// total is how many posts the unfiltered feed has in PostgreSQL. The cached
+// list is complete when it holds min(total, FeedDepth) entries; found is false
+// otherwise, or when a full-depth list does not reach the window, and the
+// caller should refill the feed from PostgreSQL.
 func (c *PostsCache) GetFeed(
 	ctx context.Context,
 	limit int,
 	offset int,
+	total int64,
 ) ([]*domain.PostRow, bool, error) {
 	n, err := c.redis.LLen(ctx, feedKey)
 	if err != nil {
 		return nil, false, fmt.Errorf("get feed length: %w", err)
 	}
 
-	// A partially populated feed (fewer than FeedDepth entries) may be missing
-	// posts that exist in PostgreSQL, so treat it as a miss and refill.
-	if n < FeedDepth || int64(offset+limit) > n {
+	// A list of any other length is missing posts, or has one a write did not
+	// account for: treat it as a miss and refill. With fewer than FeedDepth
+	// posts the list holds all of them, so any window is served from it.
+	if n != min(total, FeedDepth) || (n == FeedDepth && int64(offset+limit) > n) {
 		return nil, false, nil
 	}
 

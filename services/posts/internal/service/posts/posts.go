@@ -150,6 +150,7 @@ func (s *Service) ListPosts(
 				ctx,
 				int(params.PageLimit),
 				int(params.PageOffset),
+				total,
 			)
 			if err != nil {
 				log.Warn().Err(err).Msg("failed to get posts feed from cache")
