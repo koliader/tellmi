@@ -1,0 +1,87 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  go-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.work
+      - name: go.mod files are tidy
+        run: |
+          for m in pkg services/gateway services/posts services/users tests; do
+            (cd $m && go mod tidy -diff) || exit 1
+          done
+      - run: make lint-go
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10 # lockfile v9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm exec tsc --noEmit
+      - run: pnpm build
+
+  # Unit and integration tests run with -race against the same stack
+  # make run brings up locally: Postgres, Redis, RabbitMQ and the services.
+  go-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.work
+      - run: make env
+      - name: Start the stack
+        run: make run OBSERVABILITY=0
+      - name: Unit and integration tests
+        env:
+          DB_SOURCE: postgresql://root:secret@127.0.0.1:5434/tellmi_users?sslmode=disable
+          RBM_URL: amqp://guest:guest@127.0.0.1:5672/
+          REDIS_URL: 127.0.0.1:6379
+        run: |
+          for m in pkg services/gateway services/posts services/users; do
+            echo "==> go test $m"
+            (cd $m && go test -race -p 1 -count=1 ./...) || exit 1
+          done
+      # The e2e tests reach users and posts over gRPC, whose ports stay
+      # inside the compose network, so they run in a container on it. They
+      # skip themselves when the services do not answer: in CI a skip fails.
+      - name: End-to-end tests
+        run: |
+          docker run --rm --network tellmi_default \
+            -v "$PWD":/src -w /src/tests \
+            -e USERS_SERVICE_ADDRESS=users:8081 -e POSTS_SERVICE_ADDRESS=posts:8082 \
+            -e 'DB_SOURCE=postgresql://root:secret@postgres:5432/tellmi_users?sslmode=disable' \
+            -e RBM_URL=amqp://guest:guest@rabbitmq:5672/ -e GATEWAY_URL=http://gateway:8080 \
+            golang:1.26.5-alpine3.24 go test -count=1 -v ./e2e/ | tee e2e.log
+          test "${PIPESTATUS[0]}" -eq 0
+          ! grep -q -- '--- SKIP' e2e.log
+      - name: Service logs on failure
+        if: failure()
+        run: docker compose -f deploy/local/compose.yaml logs --tail 200

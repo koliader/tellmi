@@ -41,7 +41,7 @@ build-web:
 # -p 1: the users integration tests share one database between packages.
 # They read DB_SOURCE from services/users/app.env unless it is set in the environment.
 test:
-	@for m in $(GO_MODULES); do echo "==> go test $$m"; (cd $$m && go test -p 1 -count=1 ./...) || exit 1; done
+	@for m in $(GO_MODULES); do echo "==> go test $$m"; (cd $$m && go test -race -p 1 -count=1 ./...) || exit 1; done
 
 lint: lint-go lint-web
 
