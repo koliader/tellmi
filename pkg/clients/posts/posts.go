@@ -4,7 +4,7 @@ import (
 	"context"
 	"strconv"
 
-	"github.com/koliader/tellmi-sdk/errors/grpc"
+	errgrpc "github.com/koliader/tellmi-sdk/errors/grpc"
 	"github.com/koliader/tellmi-sdk/middleware"
 	"github.com/koliader/tellmi-sdk/model"
 	"github.com/koliader/tellmi-sdk/proto/pb"

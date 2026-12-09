@@ -20,13 +20,13 @@ import (
 
 func dial(t *testing.T) pb.UsersClient {
 	t.Helper()
-	conn, err := grpc.DialContext(context.Background(), "bufnet",
-		grpc.WithContextDialer(func(ctx context.Context, _ string) (net.Conn, error) {
+	conn, err := grpc.NewClient("passthrough:///bufnet",
+		grpc.WithContextDialer(func(context.Context, string) (net.Conn, error) {
 			return bufListener.Dial()
 		}),
 		grpc.WithTransportCredentials(insecure.NewCredentials()),
 	)
-	t.Cleanup(func() { conn.Close() })
+	t.Cleanup(func() { _ = conn.Close() })
 	require.NoError(t, err)
 	return pb.NewUsersClient(conn)
 }
@@ -48,10 +48,10 @@ func cleanTestUser(t *testing.T, username string) {
 		`SELECT id::text FROM users WHERE username = $1`, username,
 	).Scan(&userID)
 	if err == nil && userID != "" {
-		testPool.Exec(context.Background(), `DELETE FROM "outbox_events" WHERE aggregate_id = $1::uuid`, userID)
+		_, _ = testPool.Exec(context.Background(), `DELETE FROM "outbox_events" WHERE aggregate_id = $1::uuid`, userID)
 	}
-	testPool.Exec(context.Background(), `DELETE FROM "refresh_tokens" WHERE username = $1`, username)
-	testPool.Exec(context.Background(), `DELETE FROM users WHERE username = $1`, username)
+	_, _ = testPool.Exec(context.Background(), `DELETE FROM "refresh_tokens" WHERE username = $1`, username)
+	_, _ = testPool.Exec(context.Background(), `DELETE FROM users WHERE username = $1`, username)
 }
 
 func registerTestUser(t *testing.T, client pb.UsersClient) (username, password, accessToken, refreshToken string) {

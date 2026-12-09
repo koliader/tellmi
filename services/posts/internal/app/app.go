@@ -38,8 +38,12 @@ func Run(cfg config.Config) error {
 	defer connPool.Close()
 	store := db.NewStore(connPool)
 
-	redisClient := redisclient.New(ctx, redisclient.Config{Addr: cfg.RedisUrl, Password: "", DB: cfg.RedisDBNumber})
-	defer redisClient.Close()
+	redisClient := redisclient.New(ctx, redisclient.Config{Addr: cfg.RedisURL, Password: "", DB: cfg.RedisDBNumber})
+	defer func() {
+		if err := redisClient.Close(); err != nil {
+			log.Warn().Err(err).Msg("closing redis client")
+		}
+	}()
 
 	app.StartHealth(cfg.HealthAddress, connPool.Ping)
 
@@ -48,7 +52,7 @@ func Run(cfg config.Config) error {
 		return fmt.Errorf("cannot create token maker: %w", err)
 	}
 
-	rabbitmqClient, err := rabbitmq.NewClient(cfg.RbmUrl)
+	rabbitmqClient, err := rabbitmq.NewClient(cfg.RbmURL)
 	if err != nil {
 		return fmt.Errorf("cannot create rabbitmq client: %w", err)
 	}

@@ -7,7 +7,7 @@ type Config struct {
 	UsersServiceAddress string `mapstructure:"USERS_SERVICE_ADDRESS"`
 	PostsServiceAddress string `mapstructure:"POSTS_SERVICE_ADDRESS"`
 	Environment         string `mapstructure:"ENVIRONMENT"`
-	RbmUrl              string `mapstructure:"RBM_URL"`
+	RbmURL              string `mapstructure:"RBM_URL"`
 }
 
 func LoadConfig(path string) (config Config, err error) {

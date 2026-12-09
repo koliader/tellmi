@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/alexedwards/argon2id"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 	posts_client "github.com/koliader/tellmi-sdk/clients/posts"
@@ -15,7 +16,6 @@ import (
 	"github.com/koliader/tellmi-sdk/model"
 	"github.com/koliader/tellmi-sdk/rabbitmq"
 	"github.com/koliader/tellmi-sdk/random"
-	"github.com/alexedwards/argon2id"
 	"github.com/stretchr/testify/require"
 )
 
@@ -52,9 +52,9 @@ func createTestAdmin(t *testing.T) struct{ Username, Password string } {
 	).Scan(&adminID)
 	require.NoError(t, err)
 
-	rbmClient, err := rabbitmq.NewClient(testCfg.RbmUrl)
+	rbmClient, err := rabbitmq.NewClient(testCfg.RbmURL)
 	require.NoError(t, err)
-	defer rbmClient.Close()
+	defer func() { _ = rbmClient.Close() }()
 
 	msg := rabbitmq.UserCreated{ID: adminID, Username: username}
 	msgBody, err := json.Marshal(msg)

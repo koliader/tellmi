@@ -39,7 +39,7 @@ func (s *Server) listPosts(ctx *gin.Context) {
 	ctx.JSON(http.StatusOK, newPostsListResponse(res))
 }
 
-func (s *Server) getPostById(ctx *gin.Context) {
+func (s *Server) getPostByID(ctx *gin.Context) {
 	var req model.IDReq
 	if err := ctx.ShouldBindUri(&req); err != nil {
 		badRequest(ctx, err)

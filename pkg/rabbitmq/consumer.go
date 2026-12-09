@@ -49,7 +49,7 @@ func (c *Client) Consume(ctx context.Context, queueName string, handler func(con
 		}
 
 		if err := ch.Qos(1, 0, false); err != nil { // 1 message on handle
-			ch.Close()
+			_ = ch.Close() // the channel is being abandoned either way
 			select {
 			case <-ctx.Done():
 				return ctx.Err()
@@ -60,7 +60,7 @@ func (c *Client) Consume(ctx context.Context, queueName string, handler func(con
 
 		msgs, err := ch.Consume(queueName, "", false, false, false, false, nil)
 		if err != nil {
-			ch.Close()
+			_ = ch.Close() // the channel is being abandoned either way
 			select {
 			case <-ctx.Done():
 				return ctx.Err()
@@ -72,11 +72,11 @@ func (c *Client) Consume(ctx context.Context, queueName string, handler func(con
 		for {
 			select {
 			case <-ctx.Done():
-				ch.Close()
+				_ = ch.Close() // the channel is being abandoned either way
 				return ctx.Err()
 			case delivery, ok := <-msgs:
 				if !ok {
-					ch.Close()
+					_ = ch.Close() // the channel is being abandoned either way
 					goto resubscribe
 				}
 				c.handleDelivery(ctx, delivery, handler)

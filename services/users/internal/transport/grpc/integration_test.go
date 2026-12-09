@@ -3,6 +3,7 @@ package users_server
 import (
 	"context"
 	"fmt"
+	users_service "github.com/koliader/tellmi-users/internal/service/users"
 	"os"
 	"testing"
 	"time"
@@ -13,7 +14,6 @@ import (
 	"github.com/koliader/tellmi-sdk/proto/pb"
 	"github.com/koliader/tellmi-sdk/random"
 	"github.com/koliader/tellmi-sdk/token"
-	users_service "github.com/koliader/tellmi-users/internal/service/users"
 	db "github.com/koliader/tellmi-users/internal/store/db/sqlc"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
@@ -70,7 +70,7 @@ func startTestServer() {
 	// Same error mapping as the real server, so handlers are tested as clients see them.
 	lis := grpc.NewServer(grpc.UnaryInterceptor(middleware.GrpcErrors))
 	pb.RegisterUsersServer(lis, srv)
-	lis.Serve(bufListener)
+	_ = lis.Serve(bufListener)
 }
 
 func TestIntegration_Register(t *testing.T) {

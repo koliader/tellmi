@@ -14,21 +14,21 @@ type envTestCfg struct {
 	AccessTokenDuration time.Duration `mapstructure:"ACCESS_TOKEN_DURATION"`
 	RefreshToken        time.Duration `mapstructure:"REFRESH_TOKEN_DURATION"`
 	Environment         string        `mapstructure:"ENVIRONMENT"`
-	RbmUrl              string        `mapstructure:"RBM_URL"`
+	RbmURL              string        `mapstructure:"RBM_URL"`
 	HealthAddress       string        `mapstructure:"HEALTH_ADDRESS"`
 }
 
 func setEnv(t *testing.T) func() {
 	t.Helper()
 	vals := map[string]string{
-		"DB_SOURCE":             "postgresql://root:secret@db:5432/tellmi_users?sslmode=disable",
-		"SERVER_ADDRESS":        "0.0.0.0:8081",
-		"TOKEN_KEY":             "secret",
-		"ACCESS_TOKEN_DURATION": "15m",
+		"DB_SOURCE":              "postgresql://root:secret@db:5432/tellmi_users?sslmode=disable",
+		"SERVER_ADDRESS":         "0.0.0.0:8081",
+		"TOKEN_KEY":              "secret",
+		"ACCESS_TOKEN_DURATION":  "15m",
 		"REFRESH_TOKEN_DURATION": "720h",
-		"ENVIRONMENT":           "docker",
-		"RBM_URL":               "amqp://guest:guest@rabbitmq:5672/",
-		"HEALTH_ADDRESS":        "0.0.0.0:8084",
+		"ENVIRONMENT":            "docker",
+		"RBM_URL":                "amqp://guest:guest@rabbitmq:5672/",
+		"HEALTH_ADDRESS":         "0.0.0.0:8084",
 	}
 	for k, v := range vals {
 		if err := os.Setenv(k, v); err != nil {
@@ -37,7 +37,7 @@ func setEnv(t *testing.T) func() {
 	}
 	return func() {
 		for k := range vals {
-			os.Unsetenv(k)
+			_ = os.Unsetenv(k)
 		}
 	}
 }
@@ -59,7 +59,7 @@ func TestLoadEnv(t *testing.T) {
 	if cfg.RefreshToken != 720*time.Hour {
 		t.Fatalf("refresh duration not parsed: %v", cfg.RefreshToken)
 	}
-	if cfg.Environment != "docker" || cfg.RbmUrl == "" || cfg.HealthAddress == "" {
+	if cfg.Environment != "docker" || cfg.RbmURL == "" || cfg.HealthAddress == "" {
 		t.Fatalf("misc fields wrong: %+v", cfg)
 	}
 }
@@ -127,7 +127,7 @@ func TestIsContainer(t *testing.T) {
 		{"dev", false},
 		{"", false},
 	} {
-		os.Setenv("ENVIRONMENT", tc.env)
+		_ = os.Setenv("ENVIRONMENT", tc.env)
 		if got := IsContainer(); got != tc.want {
 			t.Fatalf("ENVIRONMENT=%q IsContainer=%v want %v", tc.env, got, tc.want)
 		}

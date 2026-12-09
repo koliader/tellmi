@@ -2,9 +2,9 @@ package users_server
 
 import (
 	"context"
+	users_service "github.com/koliader/tellmi-users/internal/service/users"
 
 	"github.com/koliader/tellmi-sdk/token"
-	users_service "github.com/koliader/tellmi-users/internal/service/users"
 	db "github.com/koliader/tellmi-users/internal/store/db/sqlc"
 )
 
@@ -14,7 +14,7 @@ type UserService interface {
 	Register(ctx context.Context, req users_service.RegisterParams) (*users_service.Tokens, error)
 	Login(ctx context.Context, username, password string) (*users_service.Tokens, error)
 	Refresh(ctx context.Context, refreshToken string) (*users_service.Tokens, error)
-	GetUserById(ctx context.Context, id string) (*db.User, error)
+	GetUserByID(ctx context.Context, id string) (*db.User, error)
 	GetPublicProfile(ctx context.Context, id string) (*users_service.PublicProfile, error)
 	GetMe(ctx context.Context, payload *token.Payload) (*db.User, error)
 	ListUsers(ctx context.Context) (*[]db.User, error)

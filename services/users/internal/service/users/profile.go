@@ -59,10 +59,10 @@ func (s *Service) GetPublicProfile(ctx context.Context, rawID string) (*PublicPr
 		return nil, apperr.New(apperr.InvalidArgument, "invalid UUID")
 	}
 
-	user, err := s.store.GetUserById(ctx, id)
+	user, err := s.store.GetUserByID(ctx, id)
 	if err != nil {
 		if err == pgx.ErrNoRows {
-			// NotFound rather than the AuthError GetUserById returns: a login
+			// NotFound rather than the AuthError GetUserByID returns: a login
 			// failure should not read as "not signed in", and a profile page for
 			// a member who does not exist is a plain 404.
 			return nil, apperr.New(apperr.NotFound, userNotFound)
@@ -87,7 +87,7 @@ func (s *Service) GetPublicProfile(ctx context.Context, rawID string) (*PublicPr
 }
 
 func (s *Service) GetMe(ctx context.Context, payload *token.Payload) (*db_store.User, error) {
-	user, err := s.store.GetUserById(ctx, payload.ID)
+	user, err := s.store.GetUserByID(ctx, payload.ID)
 	if err != nil {
 		if err == pgx.ErrNoRows {
 			return nil, apperr.AuthError(fmt.Errorf("%v", userNotFound))
@@ -128,7 +128,7 @@ func (s *Service) UpdateUser(ctx context.Context, req UpdateProfileParams, paylo
 	// email or bio edit must not invalidate the posts cache, which is keyed on
 	// denormalised user rows: publishing an event for a rename that did not
 	// happen would drop the whole feed cache for no reason.
-	current, err := s.store.GetUserById(ctx, payload.ID)
+	current, err := s.store.GetUserByID(ctx, payload.ID)
 	if err != nil {
 		if err == pgx.ErrNoRows {
 			return nil, apperr.New(apperr.NotFound, userNotFound)

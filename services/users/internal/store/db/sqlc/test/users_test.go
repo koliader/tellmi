@@ -56,10 +56,10 @@ func TestCreateUserDuplicateUsername(t *testing.T) {
 	require.Error(t, err)
 }
 
-func TestGetUserById(t *testing.T) {
+func TestGetUserByID(t *testing.T) {
 	created := createRandomUser(t)
 
-	fetched, err := testStore.GetUserById(context.Background(), created.ID)
+	fetched, err := testStore.GetUserByID(context.Background(), created.ID)
 	require.NoError(t, err)
 	require.NotEmpty(t, fetched)
 
@@ -70,8 +70,8 @@ func TestGetUserById(t *testing.T) {
 	require.Equal(t, created.IsBlocked, fetched.IsBlocked)
 }
 
-func TestGetUserByIdNotFound(t *testing.T) {
-	_, err := testStore.GetUserById(context.Background(), uuid.New())
+func TestGetUserByIDNotFound(t *testing.T) {
+	_, err := testStore.GetUserByID(context.Background(), uuid.New())
 	require.Error(t, err)
 }
 

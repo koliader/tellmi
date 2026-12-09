@@ -12,7 +12,7 @@ import (
 
 type Store interface {
 	CreateUser(ctx context.Context, arg CreateUserParams) (User, error)
-	GetUserById(ctx context.Context, id uuid.UUID) (User, error)
+	GetUserByID(ctx context.Context, id uuid.UUID) (User, error)
 	GetUserByUsername(ctx context.Context, username string) (User, error)
 	GetUserByEmail(ctx context.Context, email string) (User, error)
 	ListUsers(ctx context.Context) ([]User, error)
@@ -64,12 +64,12 @@ func (s *SQLStore) ExecTx(ctx context.Context, fn func(q *Queries) error) error 
 
 	defer func() {
 		if r := recover(); r != nil {
-			tx.Rollback(ctx)
+			_ = tx.Rollback(ctx) // re-panicking; the rollback outcome cannot be reported
 			panic(r)
 		}
 	}()
 
-	err = fn(s.Queries.WithTx(tx))
+	err = fn(s.WithTx(tx))
 	if err != nil {
 		rollbackErr := tx.Rollback(ctx)
 		if rollbackErr != nil && !errors.Is(rollbackErr, pgx.ErrTxClosed) {

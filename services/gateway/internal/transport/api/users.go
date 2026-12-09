@@ -81,14 +81,14 @@ func (s *Server) getPublicProfile(ctx *gin.Context) {
 	ctx.JSON(http.StatusOK, res.Profile)
 }
 
-func (s *Server) getUserById(ctx *gin.Context) {
+func (s *Server) getUserByID(ctx *gin.Context) {
 	var req model.IDReq
 	if err := ctx.ShouldBindUri(&req); err != nil {
 		badRequest(ctx, err)
 		return
 	}
 
-	res, code, err := s.usersClient.GetUserById(ctx, &req, model.AuthHeaders{})
+	res, code, err := s.usersClient.GetUserByID(ctx, &req, model.AuthHeaders{})
 	if err != nil {
 		fail(ctx, code, err)
 		return

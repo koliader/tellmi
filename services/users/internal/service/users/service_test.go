@@ -49,7 +49,7 @@ func (s *fakeStore) GetUserByUsername(_ context.Context, username string) (db.Us
 	return db.User{}, pgx.ErrNoRows
 }
 
-func (s *fakeStore) GetUserById(_ context.Context, id uuid.UUID) (db.User, error) {
+func (s *fakeStore) GetUserByID(_ context.Context, id uuid.UUID) (db.User, error) {
 	if s.err != nil {
 		return db.User{}, s.err
 	}
@@ -72,7 +72,7 @@ func (s *fakeStore) ListUsers(context.Context) ([]db.User, error) {
 }
 
 func (s *fakeStore) GetUserAvatar(ctx context.Context, id uuid.UUID) (db.GetUserAvatarRow, error) {
-	u, err := s.GetUserById(ctx, id)
+	u, err := s.GetUserByID(ctx, id)
 	if err != nil {
 		return db.GetUserAvatarRow{}, err
 	}

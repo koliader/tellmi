@@ -102,7 +102,7 @@ func conflictMessage(err error) string {
 type Store interface {
 	ExecTx(ctx context.Context, fn func(q *db.Queries) error) error
 	GetUserByUsername(ctx context.Context, username string) (db.User, error)
-	GetUserById(ctx context.Context, id uuid.UUID) (db.User, error)
+	GetUserByID(ctx context.Context, id uuid.UUID) (db.User, error)
 	ListUsers(ctx context.Context) ([]db.User, error)
 	GetUserAvatar(ctx context.Context, id uuid.UUID) (db.GetUserAvatarRow, error)
 	GetRefreshToken(ctx context.Context, token string) (db.RefreshToken, error)

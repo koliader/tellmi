@@ -13,7 +13,7 @@ type Config struct {
 	AccessTokenDuration  time.Duration `mapstructure:"ACCESS_TOKEN_DURATION"`
 	RefreshTokenDuration time.Duration `mapstructure:"REFRESH_TOKEN_DURATION"`
 	Environment          string        `mapstructure:"ENVIRONMENT"`
-	RbmUrl               string        `mapstructure:"RBM_URL"`
+	RbmURL               string        `mapstructure:"RBM_URL"`
 	HealthAddress        string        `mapstructure:"HEALTH_ADDRESS" config:"optional"`
 }
 

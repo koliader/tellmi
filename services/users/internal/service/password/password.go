@@ -43,13 +43,6 @@ func acquireHashSlot() func() {
 	return func() { <-hashSemaphore }
 }
 
-func min(a, b int) int {
-	if a < b {
-		return a
-	}
-	return b
-}
-
 // decodeParams pulls m/t/p out of an argon2id PHC string
 // ($argon2id$v=19$m=32768,t=1,p=4$...$...).
 func decodeParams(hashed string) (memory, iterations, parallelism uint32) {
@@ -87,7 +80,7 @@ func NeedsRehash(hashed string) bool {
 }
 
 func HashPassword(ctx context.Context, password string) (string, error) {
-	ctx, span := tracer.Start(ctx, "password.hash")
+	_, span := tracer.Start(ctx, "password.hash")
 	defer span.End()
 	span.SetAttributes(
 		attribute.Int("argon2.memory_kib", int(hashParams.Memory)),
@@ -112,7 +105,7 @@ func HashPassword(ctx context.Context, password string) (string, error) {
 }
 
 func CheckPassword(ctx context.Context, hashedPassword string, password string) error {
-	ctx, span := tracer.Start(ctx, "password.verify")
+	_, span := tracer.Start(ctx, "password.verify")
 	defer span.End()
 	if m, t, p := decodeParams(hashedPassword); m > 0 {
 		span.SetAttributes(

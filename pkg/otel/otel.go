@@ -65,11 +65,6 @@ const (
 	// collector, so one constant serves both.
 	collectorEndpoint = "otel-collector:4317"
 
-	// SDK_DISABLED turns the OTLP exporters off outright. For deployments that
-	// configure a service purely through the environment and want to be explicit
-	// rather than rely on the ENVIRONMENT default.
-	SDK_DISABLED = "OTEL_SDK_DISABLED"
-
 	envDisabled = "OTEL_SDK_DISABLED"
 	envEndpoint = "OTEL_EXPORTER_OTLP_ENDPOINT"
 	envEnv      = "ENVIRONMENT"

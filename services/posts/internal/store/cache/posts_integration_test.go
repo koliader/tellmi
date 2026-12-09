@@ -21,7 +21,7 @@ func newTestCache(t *testing.T) *PostsCache {
 	}
 	ctx := context.Background()
 	client := redisclient.New(ctx, redisclient.Config{Addr: addr, DB: 15})
-	t.Cleanup(func() { client.Close() })
+	t.Cleanup(func() { _ = client.Close() })
 	c := NewPostsCache(client)
 	require.NoError(t, c.DeleteFeed(ctx))
 	return c

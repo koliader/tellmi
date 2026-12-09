@@ -3,7 +3,7 @@ package users_client
 import (
 	"context"
 
-	"github.com/koliader/tellmi-sdk/errors/grpc"
+	errgrpc "github.com/koliader/tellmi-sdk/errors/grpc"
 	"github.com/koliader/tellmi-sdk/middleware"
 	"github.com/koliader/tellmi-sdk/model"
 	"github.com/koliader/tellmi-sdk/proto/pb"
@@ -99,7 +99,7 @@ func (c *Client) GetPublicProfile(ctx context.Context, id string) (*pb.PublicPro
 	return res, nil, nil
 }
 
-func (c *Client) GetUserById(ctx context.Context, req *model.IDReq, headers model.AuthHeaders) (*pb.UserRes, *codes.Code, error) {
+func (c *Client) GetUserByID(ctx context.Context, req *model.IDReq, headers model.AuthHeaders) (*pb.UserRes, *codes.Code, error) {
 	authCtx := middleware.CreateAuthMetadata(ctx, headers.Token)
 	client, err := c.grpcClient()
 	if err != nil {

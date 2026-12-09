@@ -45,7 +45,7 @@ func GrpcLogger(
 func GrpcErrors(
 	ctx context.Context,
 	req any,
-	info *grpc.UnaryServerInfo,
+	_ *grpc.UnaryServerInfo,
 	handler grpc.UnaryHandler,
 ) (any, error) {
 	res, err := handler(ctx, req)

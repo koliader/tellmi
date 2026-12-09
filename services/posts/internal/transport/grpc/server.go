@@ -2,11 +2,11 @@ package posts_server
 
 import (
 	"context"
-
-	"github.com/koliader/tellmi-posts/internal/domain"
 	categories_service "github.com/koliader/tellmi-posts/internal/service/categories"
 	comments_service "github.com/koliader/tellmi-posts/internal/service/comments"
 	posts_service "github.com/koliader/tellmi-posts/internal/service/posts"
+
+	"github.com/koliader/tellmi-posts/internal/domain"
 	db "github.com/koliader/tellmi-posts/internal/store/db/sqlc"
 	grpcmiddleware "github.com/koliader/tellmi-sdk/middleware"
 	pb "github.com/koliader/tellmi-sdk/proto/pb"
@@ -42,10 +42,10 @@ type CommentsService interface {
 
 type Server struct {
 	pb.UnimplementedPostsServer
-	posts_service      PostsService
-	categories_service CategoriesService
-	comments_service   CommentsService
-	middleware         *grpcmiddleware.GrpcMiddleware
+	postsService      PostsService
+	categoriesService CategoriesService
+	commentsService   CommentsService
+	middleware        *grpcmiddleware.GrpcMiddleware
 }
 
 func NewServer(
@@ -55,9 +55,9 @@ func NewServer(
 	mw *grpcmiddleware.GrpcMiddleware,
 ) *Server {
 	return &Server{
-		posts_service:      postsService,
-		categories_service: categoriesService,
-		comments_service:   commentsService,
-		middleware:         mw,
+		postsService:      postsService,
+		categoriesService: categoriesService,
+		commentsService:   commentsService,
+		middleware:        mw,
 	}
 }

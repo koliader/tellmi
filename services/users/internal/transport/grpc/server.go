@@ -7,10 +7,10 @@ import (
 
 type Server struct {
 	pb.UnimplementedUsersServer
-	users_service UserService
-	middleware    middleware.GRPCMiddleware
+	usersService UserService
+	middleware   middleware.GRPCMiddleware
 }
 
 func NewServer(usersService UserService, mw middleware.GRPCMiddleware) *Server {
-	return &Server{users_service: usersService, middleware: mw}
+	return &Server{usersService: usersService, middleware: mw}
 }

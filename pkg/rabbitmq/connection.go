@@ -20,7 +20,7 @@ func (c *Client) connect() error {
 
 	ch, err := conn.Channel()
 	if err != nil {
-		conn.Close()
+		_ = conn.Close() // the connect error is what matters
 		return err
 	}
 
@@ -33,13 +33,13 @@ func (c *Client) connect() error {
 			derr = c.declareRetryQueue(ch, spec.target, name, spec.ttl)
 		}
 		if derr != nil {
-			conn.Close()
+			_ = conn.Close() // the connect error is what matters
 			return fmt.Errorf("error re-declaring queue %s: %w", name, derr)
 		}
 	}
 
 	if err := ch.Confirm(false); err != nil {
-		conn.Close()
+		_ = conn.Close() // the connect error is what matters
 		return fmt.Errorf("error enabling publisher confirms: %w", err)
 	}
 	// Register a single long-lived confirmation listener here. Creating a new

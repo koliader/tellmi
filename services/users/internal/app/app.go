@@ -11,6 +11,7 @@ import (
 	pb "github.com/koliader/tellmi-sdk/proto/pb"
 	"github.com/koliader/tellmi-sdk/rabbitmq"
 	"github.com/koliader/tellmi-sdk/token"
+	"github.com/rs/zerolog/log"
 
 	"github.com/koliader/tellmi-users/internal/config"
 	users_service "github.com/koliader/tellmi-users/internal/service/users"
@@ -37,11 +38,15 @@ func Run(cfg config.Config) error {
 		return fmt.Errorf("cannot create token maker: %w", err)
 	}
 
-	rabbitmqClient, err := rabbitmq.NewClient(cfg.RbmUrl)
+	rabbitmqClient, err := rabbitmq.NewClient(cfg.RbmURL)
 	if err != nil {
 		return fmt.Errorf("cannot create rabbitmq client: %w", err)
 	}
-	defer rabbitmqClient.Close()
+	defer func() {
+		if err := rabbitmqClient.Close(); err != nil {
+			log.Warn().Err(err).Msg("closing rabbitmq client")
+		}
+	}()
 
 	svc, err := users_service.NewService(tokenMaker, cfg.AccessTokenDuration, cfg.RefreshTokenDuration, store)
 	if err != nil {

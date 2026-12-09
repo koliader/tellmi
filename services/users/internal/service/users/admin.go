@@ -14,12 +14,12 @@ import (
 	"github.com/rs/zerolog/log"
 )
 
-func (s *Service) GetUserById(ctx context.Context, rawID string) (*db_store.User, error) {
+func (s *Service) GetUserByID(ctx context.Context, rawID string) (*db_store.User, error) {
 	id, err := uuid.Parse(rawID)
 	if err != nil {
 		return nil, apperr.New(apperr.InvalidArgument, "invalid UUID")
 	}
-	user, err := s.store.GetUserById(ctx, id)
+	user, err := s.store.GetUserByID(ctx, id)
 	if err != nil {
 		if err == pgx.ErrNoRows {
 			return nil, apperr.AuthError(fmt.Errorf("%v", userNotFound))

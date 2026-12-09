@@ -79,7 +79,7 @@ func checkRequired(cfg interface{}) error {
 
 func configKeys(cfg interface{}) []string {
 	val := reflect.ValueOf(cfg)
-	if val.Kind() == reflect.Ptr {
+	if val.Kind() == reflect.Pointer {
 		val = val.Elem()
 	}
 	if val.Kind() != reflect.Struct {

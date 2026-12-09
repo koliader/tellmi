@@ -27,7 +27,7 @@ func (s *Server) createComment(ctx *gin.Context) {
 
 // listCommentsByUser serves the comments tab on a profile.
 //
-// Registered outside the auth group, like listPosts and getPostById: a profile is
+// Registered outside the auth group, like listPosts and getPostByID: a profile is
 // public, so a reader who is not signed in can still see what its author has
 // written. A comment list is no more sensitive than the post it sits on.
 func (s *Server) listCommentsByUser(ctx *gin.Context) {

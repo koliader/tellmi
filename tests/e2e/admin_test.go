@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestAdminGetUserById(t *testing.T) {
+func TestAdminGetUserByID(t *testing.T) {
 	clients := newTestClients(t)
 	admin := createTestAdmin(t)
 
@@ -22,7 +22,7 @@ func TestAdminGetUserById(t *testing.T) {
 	require.NotEmpty(t, listRes.Users)
 
 	target := listRes.Users[0]
-	res, code, err := clients.users.GetUserById(context.Background(), &model.IDReq{ID: target.Id}, authHeaders(token))
+	res, code, err := clients.users.GetUserByID(context.Background(), &model.IDReq{ID: target.Id}, authHeaders(token))
 	require.NoError(t, err)
 	require.Nil(t, code)
 	require.Equal(t, target.Username, res.User.Username)
@@ -63,11 +63,11 @@ func TestAdminCreatePostFlow(t *testing.T) {
 	require.NotEmpty(t, res)
 
 	req := model.CreatePostReq{Title: random.RandomString(5), Description: random.RandomString(10), CategoryID: res.Id}
-	post_res, code, err := clients.posts.CreatePost(context.Background(), req, authHeaders(token))
+	postRes, code, err := clients.posts.CreatePost(context.Background(), req, authHeaders(token))
 	require.NoError(t, err)
 	require.Nil(t, code)
 	require.NotEmpty(t, res)
-	require.Equal(t, res.Id, post_res.GetCategoryId())
+	require.Equal(t, res.Id, postRes.GetCategoryId())
 
 	posts, code, err := clients.posts.ListPosts(context.Background(), model.ListPostsReq{Limit: random.RandomInt(3, 5), Offset: 0})
 	require.NoError(t, err)
@@ -76,7 +76,7 @@ func TestAdminCreatePostFlow(t *testing.T) {
 
 	found := false
 	for _, post := range posts.GetPosts() {
-		if post.Id == post_res.Id {
+		if post.Id == postRes.Id {
 			found = true
 			break
 		}

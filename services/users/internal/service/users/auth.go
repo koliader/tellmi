@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/rs/zerolog/log"
 
 	apperr "github.com/koliader/tellmi-sdk/errors"
 	errdb "github.com/koliader/tellmi-sdk/errors/db"
@@ -167,11 +168,14 @@ func (s *Service) Refresh(ctx context.Context, refreshToken string) (*Tokens, er
 	}
 
 	if time.Now().After(stored.ExpiresAt) {
-		s.store.DeleteRefreshToken(ctx, refreshToken)
+		// best effort: the token is rejected either way
+		if err := s.store.DeleteRefreshToken(ctx, refreshToken); err != nil {
+			log.Warn().Err(err).Msg("deleting expired refresh token")
+		}
 		return nil, apperr.AuthError(fmt.Errorf("refresh token expired"))
 	}
 
-	user, err := s.store.GetUserById(ctx, refreshPayload.ID)
+	user, err := s.store.GetUserByID(ctx, refreshPayload.ID)
 	if err != nil {
 		if err == pgx.ErrNoRows {
 			return nil, apperr.AuthError(fmt.Errorf("user not found"))

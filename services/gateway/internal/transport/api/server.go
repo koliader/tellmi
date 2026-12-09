@@ -8,6 +8,7 @@ import (
 
 	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
+	"github.com/rs/zerolog/log"
 	"go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin"
 
 	"github.com/koliader/tellmi-gateway/internal/config"
@@ -89,7 +90,7 @@ func (s *Server) setupRouter() {
 	router.POST("/auth/refresh", s.refresh)
 
 	// users
-	router.GET("/users/:id", s.getUserById)
+	router.GET("/users/:id", s.getUserByID)
 	router.GET("/profiles/:id", s.getPublicProfile)
 	authRoutes.GET("/me", s.GetMe)
 	adminRoutes.GET("/users", s.listUsers)
@@ -102,7 +103,7 @@ func (s *Server) setupRouter() {
 	// posts
 	authRoutes.POST("/posts", s.createPost)
 	router.GET("/posts", s.listPosts)
-	router.GET("/posts/:id", s.getPostById)
+	router.GET("/posts/:id", s.getPostByID)
 	authRoutes.PUT("/posts", s.editPost)
 	authRoutes.DELETE("/posts/:id", s.deletePost)
 	authRoutes.POST("/posts/:id/restore", s.restorePost)
@@ -134,8 +135,8 @@ const shutdownTimeout = 20 * time.Second
 // connections and waits for in-flight requests to finish. The gRPC client
 // connections are closed once nothing can use them.
 func (s *Server) Serve(ctx context.Context, address string) error {
-	defer s.usersClient.Close()
-	defer s.postsClient.Close()
+	defer closeClient("users", s.usersClient.Close)
+	defer closeClient("posts", s.postsClient.Close)
 
 	srv := &http.Server{Addr: address, Handler: s.router}
 
@@ -154,4 +155,10 @@ func (s *Server) Serve(ctx context.Context, address string) error {
 		return fmt.Errorf("graceful shutdown: %w", err)
 	}
 	return nil
+}
+
+func closeClient(name string, closeFn func() error) {
+	if err := closeFn(); err != nil {
+		log.Warn().Err(err).Str("client", name).Msg("closing gRPC client")
+	}
 }

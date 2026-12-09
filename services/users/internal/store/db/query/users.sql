@@ -14,7 +14,7 @@ SELECT * FROM users ORDER BY username;
 SELECT * FROM users
 WHERE username = $1;
 
--- name: GetUserById :one
+-- name: GetUserByID :one
 SELECT * FROM users
 WHERE id = $1;
 

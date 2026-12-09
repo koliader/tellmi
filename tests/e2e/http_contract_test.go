@@ -278,7 +278,7 @@ func (r *contractRun) record(name, method, path, token, body string, mode bodyMo
 	}
 	httpRes, err := http.DefaultClient.Do(req)
 	require.NoError(r.t, err, name)
-	defer httpRes.Body.Close()
+	defer func() { _ = httpRes.Body.Close() }()
 	raw, err := io.ReadAll(httpRes.Body)
 	require.NoError(r.t, err)
 

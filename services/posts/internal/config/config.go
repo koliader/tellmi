@@ -9,9 +9,9 @@ type Config struct {
 	ServerAddress string `mapstructure:"SERVER_ADDRESS"`
 	TokenKey      string `mapstructure:"TOKEN_KEY"`
 	Environment   string `mapstructure:"ENVIRONMENT"`
-	RbmUrl        string `mapstructure:"RBM_URL"`
+	RbmURL        string `mapstructure:"RBM_URL"`
 	HealthAddress string `mapstructure:"HEALTH_ADDRESS" config:"optional"`
-	RedisUrl      string `mapstructure:"REDIS_URL"`
+	RedisURL      string `mapstructure:"REDIS_URL"`
 	RedisDBNumber int    `mapstructure:"REDIS_DB_NUMBER" config:"optional"`
 }
 

@@ -189,7 +189,7 @@ func (c *Client) LLen(
 
 // Pipeline starts a transaction pipeline so a batch of commands executes
 // atomically via MULTI/EXEC.
-func (c *Client) Pipeline(ctx context.Context) redis.Pipeliner {
+func (c *Client) Pipeline(_ context.Context) redis.Pipeliner {
 	return c.client.TxPipeline()
 }
 

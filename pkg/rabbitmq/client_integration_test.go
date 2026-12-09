@@ -44,7 +44,7 @@ func startProxy(t *testing.T, upstream string) *proxy {
 	p := &proxy{ln: ln, upstream: upstream, conns: map[net.Conn]struct{}{}}
 	go p.serve()
 	t.Cleanup(func() {
-		ln.Close()
+		_ = ln.Close()
 		p.cut()
 	})
 	return p
@@ -58,12 +58,12 @@ func (p *proxy) serve() {
 		}
 		server, err := net.Dial("tcp", p.upstream)
 		if err != nil {
-			client.Close()
+			_ = client.Close()
 			continue
 		}
 		p.track(client, server)
-		go func() { io.Copy(server, client); server.Close() }()
-		go func() { io.Copy(client, server); client.Close() }()
+		go func() { _, _ = io.Copy(server, client); _ = server.Close() }()
+		go func() { _, _ = io.Copy(client, server); _ = client.Close() }()
 	}
 }
 
@@ -81,9 +81,9 @@ func (p *proxy) cut() {
 	defer p.mu.Unlock()
 	for c := range p.conns {
 		if tc, ok := c.(*net.TCPConn); ok {
-			tc.SetLinger(0)
+			_ = tc.SetLinger(0)
 		}
-		c.Close()
+		_ = c.Close()
 	}
 	p.conns = map[net.Conn]struct{}{}
 }
@@ -106,18 +106,18 @@ func testQueue(t *testing.T, raw string, retryDelays []time.Duration) string {
 		if err != nil {
 			return
 		}
-		defer conn.Close()
+		defer func() { _ = conn.Close() }()
 		ch, err := conn.Channel()
 		if err != nil {
 			return
 		}
-		defer ch.Close()
+		defer func() { _ = ch.Close() }()
 		for _, d := range retryDelays {
-			ch.QueueDelete(retryQueueName(name, d), false, false, false)
+			_, _ = ch.QueueDelete(retryQueueName(name, d), false, false, false)
 		}
-		ch.QueueDelete(name, false, false, false)
-		ch.QueueDelete(name+dlqSuffix, false, false, false)
-		ch.ExchangeDelete(name+dlxSuffix, false, false)
+		_, _ = ch.QueueDelete(name, false, false, false)
+		_, _ = ch.QueueDelete(name+dlqSuffix, false, false, false)
+		_ = ch.ExchangeDelete(name+dlxSuffix, false, false)
 	})
 	return name
 }
@@ -126,7 +126,7 @@ func newTestClient(t *testing.T, raw string, opts ...Option) *Client {
 	t.Helper()
 	c, err := NewClient(raw, opts...)
 	require.NoError(t, err)
-	t.Cleanup(func() { c.Close() })
+	t.Cleanup(func() { _ = c.Close() })
 	return c
 }
 
@@ -137,7 +137,7 @@ func consume(t *testing.T, c *Client, queue string, handler func([]byte) error) 
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		c.Consume(ctx, queue, func(_ context.Context, body []byte) error {
+		_ = c.Consume(ctx, queue, func(_ context.Context, body []byte) error {
 			got <- body
 			return handler(body)
 		})
@@ -164,10 +164,10 @@ func dlqDepth(t *testing.T, raw, queue string) int {
 	t.Helper()
 	conn, err := amqp091.Dial(raw)
 	require.NoError(t, err)
-	defer conn.Close()
+	defer func() { _ = conn.Close() }()
 	ch, err := conn.Channel()
 	require.NoError(t, err)
-	defer ch.Close()
+	defer func() { _ = ch.Close() }()
 	q, err := ch.QueueDeclarePassive(queue+dlqSuffix, true, false, false, false, nil)
 	require.NoError(t, err)
 	return q.Messages
