@@ -195,6 +195,22 @@ func (c *PostsCache) SetByID(
 	return nil
 }
 
+// DeletePostsAndFeed drops the cached rows of the given posts and the feed in
+// a single round trip. Used when one change (a username, a category) reaches
+// many posts at once.
+func (c *PostsCache) DeletePostsAndFeed(ctx context.Context, ids []int64) error {
+	keys := make([]string, 0, len(ids)+1)
+	for _, id := range ids {
+		keys = append(keys, postByIDKey(id))
+	}
+	keys = append(keys, feedKey)
+
+	if err := c.redis.Delete(ctx, keys...); err != nil {
+		return fmt.Errorf("delete posts cache: %w", err)
+	}
+	return nil
+}
+
 func (c *PostsCache) DeleteByID(
 	ctx context.Context,
 	id int64,

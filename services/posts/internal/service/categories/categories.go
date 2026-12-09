@@ -69,13 +69,8 @@ func isNameConflict(err error) bool {
 }
 
 func (s *Service) invalidatePosts(ctx context.Context, postIDs []int64) {
-	for _, id := range postIDs {
-		if err := s.postsCache.DeleteByID(ctx, id); err != nil {
-			log.Warn().Err(err).Int64("post_id", id).Msg("failed to invalidate post cache")
-		}
-	}
-	if err := s.postsCache.DeleteFeed(ctx); err != nil {
-		log.Warn().Err(err).Msg("failed to invalidate posts feed cache")
+	if err := s.postsCache.DeletePostsAndFeed(ctx, postIDs); err != nil {
+		log.Warn().Err(err).Int("posts", len(postIDs)).Msg("failed to invalidate posts cache")
 	}
 }
 

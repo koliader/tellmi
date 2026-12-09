@@ -142,11 +142,12 @@ func (c *Client) Get(
 	return c.client.Get(ctx, key).Result()
 }
 
+// Delete removes the keys in one DEL.
 func (c *Client) Delete(
 	ctx context.Context,
-	key string,
+	keys ...string,
 ) error {
-	return c.client.Del(ctx, key).Err()
+	return c.client.Del(ctx, keys...).Err()
 }
 
 // LPush prepends values to the head of the list at key (atomic).

@@ -104,13 +104,8 @@ func (s *Service) UpdateUser(ctx context.Context, req *rabbitmq.UserUpdated) (*d
 }
 
 func (s *Service) invalidatePosts(ctx context.Context, postIDs []int64) {
-	for _, id := range postIDs {
-		if err := s.postsCache.DeleteByID(ctx, id); err != nil {
-			log.Warn().Err(err).Int64("post_id", id).Msg("failed to invalidate post cache after username change")
-		}
-	}
-	if err := s.postsCache.DeleteFeed(ctx); err != nil {
-		log.Warn().Err(err).Msg("failed to invalidate posts feed cache after username change")
+	if err := s.postsCache.DeletePostsAndFeed(ctx, postIDs); err != nil {
+		log.Warn().Err(err).Int("posts", len(postIDs)).Msg("failed to invalidate posts cache after username change")
 	}
 }
 

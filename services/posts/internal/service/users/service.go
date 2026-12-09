@@ -21,8 +21,7 @@ type Store interface {
 // PostsCache is the narrow slice of the posts cache this service needs: a
 // username change can only ever drop a cached post, never populate or read one.
 type PostsCache interface {
-	DeleteByID(ctx context.Context, id int64) error
-	DeleteFeed(ctx context.Context) error
+	DeletePostsAndFeed(ctx context.Context, ids []int64) error
 }
 
 type Service struct {

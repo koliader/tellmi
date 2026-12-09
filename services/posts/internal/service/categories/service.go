@@ -19,8 +19,7 @@ type Store interface {
 // PostsCache is the part of the posts cache a category change reaches: a
 // cached PostRow carries the category's name and colour.
 type PostsCache interface {
-	DeleteByID(ctx context.Context, id int64) error
-	DeleteFeed(ctx context.Context) error
+	DeletePostsAndFeed(ctx context.Context, ids []int64) error
 }
 
 type Service struct {
