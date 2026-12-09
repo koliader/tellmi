@@ -1,4 +1,5 @@
-# Go build and dev output (air writes to tmp/)
+# Go build and dev output (air writes to tmp/); bin/ holds the pinned generators
+/bin/
 /services/*/bin/
 /services/*/tmp/
 /services/*/pprof/
