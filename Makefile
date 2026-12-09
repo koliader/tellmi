@@ -20,7 +20,7 @@ COMPOSE := docker compose -f deploy/local/compose.yaml
 OBSERVABILITY ?= 1
 STACK_ENV := $(if $(filter 1,$(OBSERVABILITY)),COMPOSE_PROFILES=observability OTEL_SDK_DISABLED=false,OTEL_SDK_DISABLED=true)
 
-.PHONY: env build build-go build-web test lint lint-go lint-web images run stop ps logs reset proto sqlc check-protoc
+.PHONY: env build build-go build-web test test-db lint lint-go lint-web images run stop ps logs reset proto sqlc check-protoc
 
 ENV_TEMPLATES := $(wildcard services/*/app.env.example tests/app.env.example)
 
@@ -42,6 +42,14 @@ build-web:
 # They read DB_SOURCE from services/users/app.env unless it is set in the environment.
 test:
 	@for m in $(GO_MODULES); do echo "==> go test $$m"; (cd $$m && go test -race -p 1 -count=1 ./...) || exit 1; done
+
+# A separate, migrated users database for the integration tests, on the
+# stack's Postgres: they clear outbox_events, which the running users
+# service reads. Needs make run first; safe to repeat.
+TEST_DB_URL := postgresql://root:secret@postgres:5432/tellmi_users_test?sslmode=disable
+test-db:
+	$(COMPOSE) exec -T postgres sh -c "psql -U root -d postgres -tc \"SELECT 1 FROM pg_database WHERE datname = 'tellmi_users_test'\" | grep -q 1 || psql -U root -d postgres -c 'CREATE DATABASE tellmi_users_test'"
+	$(COMPOSE) run --rm --no-deps --entrypoint migrate migrate-users -path /app/migration -database "$(TEST_DB_URL)" up
 
 lint: lint-go lint-web
 

@@ -59,9 +59,10 @@ jobs:
       - run: make env
       - name: Start the stack
         run: make run OBSERVABILITY=0
+      - run: make test-db
       - name: Unit and integration tests
         env:
-          DB_SOURCE: postgresql://root:secret@127.0.0.1:5434/tellmi_users?sslmode=disable
+          DB_SOURCE: postgresql://root:secret@127.0.0.1:5434/tellmi_users_test?sslmode=disable
           RBM_URL: amqp://guest:guest@127.0.0.1:5672/
           REDIS_URL: 127.0.0.1:6379
         run: |
