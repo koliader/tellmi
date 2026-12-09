@@ -19,9 +19,9 @@ type Store interface {
 }
 
 // PostsCache is the part of the posts cache a comment reaches: a cached
-// PostRow carries commentsCount.
+// PostRow carries commentsCount, both on its own and inside the feed.
 type PostsCache interface {
-	DeleteByID(ctx context.Context, id int64) error
+	DeletePostsAndFeed(ctx context.Context, ids []int64) error
 }
 
 type Service struct {

@@ -44,7 +44,7 @@ func (s *Service) CreateComment(ctx context.Context, postID int64, text string, 
 }
 
 func (s *Service) invalidatePostCache(ctx context.Context, postID int64) {
-	if err := s.postsCache.DeleteByID(ctx, postID); err != nil {
+	if err := s.postsCache.DeletePostsAndFeed(ctx, []int64{postID}); err != nil {
 		log.Warn().Err(err).Int64("post_id", postID).Msg("failed to invalidate post cache after comment change")
 	}
 }
