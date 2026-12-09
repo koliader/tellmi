@@ -17,7 +17,8 @@ export const options = {
   },
 };
 
-const BASE = 'http://tellmi.local';
+// BASE_URL points the run elsewhere, e.g. -e BASE_URL=http://localhost:8080.
+const BASE = __ENV.BASE_URL || 'http://tellmi.local';
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
 
 export default function () {
@@ -25,9 +26,14 @@ export default function () {
   check(http.get(`${BASE}/categories`), { 'categories 200': (r) => r.status === 200 });
   check(http.get(`${BASE}/posts`), { 'posts 200': (r) => r.status === 200 });
 
-  // occasional user lookup (no auth required)
+  // occasional user lookup
   if (__VU % 3 === 0) {
-    check(http.get(`${BASE}/users/00000000-0000-0000-0000-000000000001`), { 'user lookup <500': (r) => r.status < 500 });
+    // Admin-only: anonymous it answers 401, unknown id 404. Both are correct
+    // answers, so they must not count towards http_req_failed; a 5xx still does.
+    const lookup = http.get(`${BASE}/users/00000000-0000-0000-0000-000000000001`, {
+      responseCallback: http.expectedStatuses(200, 401, 404),
+    });
+    check(lookup, { 'user lookup <500': (r) => r.status < 500 });
   }
 
   // auth flows on a subset of VUs
