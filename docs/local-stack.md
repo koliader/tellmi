@@ -80,3 +80,5 @@ default `PGDATA`. A `PGDATA` override once pointed at a subdirectory while the r
 cluster sat at the root; initdb silently created a fresh empty cluster next to the old
 data and the service came up with none of its rows and no error. Do not set `PGDATA`
 for this volume.
+
+Миграции, индексы и политика ключей Redis описаны в [data.md](data.md).
