@@ -9,10 +9,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { UseMutationResult } from "@tanstack/react-query";
 import { IAuthRes } from "@/src/share/api/model/users";
-import { AxiosError } from "axios";
-import { IQueryError } from "@/src/share/api/model/api";
 import { useForm } from "react-hook-form";
 import { IAuthFormValues } from "../types";
+import { ApiError } from "@/src/share/api/errors";
 
 interface AuthFormProps {
   title: string;
@@ -24,7 +23,7 @@ interface AuthFormProps {
   showEmail?: boolean;
   mutation: UseMutationResult<
     IAuthRes,
-    AxiosError<IQueryError>,
+    ApiError,
     IAuthFormValues
   >;
 }

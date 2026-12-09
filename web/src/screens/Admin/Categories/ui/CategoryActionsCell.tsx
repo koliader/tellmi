@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { AxiosError } from "axios";
 import { Check, Pencil, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -17,10 +16,10 @@ import {
 } from "@/components/ui/alert-dialog";
 import { toast } from "@/components/ui/toast";
 import { CategoriesApiService } from "@/src/share/api/CategoriesApiService";
-import { IQueryError } from "@/src/share/api/model/api";
 import { ICategory, IEditCategoryReq } from "@/src/share/api/model/categories";
 import { HEX_COLOR_REGEX } from "@/src/share/ui/ColorPicker";
 import { categoryEditStore } from "@/src/screens/Admin/Categories/model/editStore";
+import { ApiError, apiErrorMessage } from "@/src/share/api/errors";
 
 interface CategoryActionsCellProps {
   category: ICategory;
@@ -38,7 +37,7 @@ export const CategoryActionsCell = ({ category }: CategoryActionsCellProps) => {
 
   const editMutation = useMutation<
     void,
-    AxiosError<IQueryError>,
+    ApiError,
     IEditCategoryReq
   >({
     mutationKey: ["edit category"],
@@ -53,7 +52,7 @@ export const CategoryActionsCell = ({ category }: CategoryActionsCellProps) => {
     },
   });
 
-  const deleteMutation = useMutation<void, AxiosError<IQueryError>, number>({
+  const deleteMutation = useMutation<void, ApiError, number>({
     mutationKey: ["delete category"],
     mutationFn: (id: number) => api.delete(id),
     onSuccess: () => {
@@ -72,7 +71,7 @@ export const CategoryActionsCell = ({ category }: CategoryActionsCellProps) => {
         type: "error",
         title: "Category edit error",
         description:
-          editMutation.error.response?.data?.error ??
+          apiErrorMessage(editMutation.error) ??
           "Failed to update category",
       });
     }
@@ -84,7 +83,7 @@ export const CategoryActionsCell = ({ category }: CategoryActionsCellProps) => {
         type: "error",
         title: "Category delete error",
         description:
-          deleteMutation.error.response?.data?.error ??
+          apiErrorMessage(deleteMutation.error) ??
           "Failed to delete category",
       });
     }

@@ -3,17 +3,16 @@
 import { useMemo } from "react";
 import { useParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { AxiosError } from "axios";
 import { AlertCircle } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { UsersApiService } from "@/src/share/api/UsersApiService";
-import { IQueryError } from "@/src/share/api/model/api";
 import { IPublicProfile } from "@/src/share/api/model/users";
 import { useCurrentUser } from "@/src/share/api/useCurrentUser";
 import { ProfileActivity } from "./ProfileActivity";
 import { ProfileHeader, avatarFor } from "./ProfileHeader";
+import { ApiError, apiErrorMessage } from "@/src/share/api/errors";
 
 /**
  * Someone else's profile.
@@ -37,7 +36,7 @@ export const PublicProfilePage = () => {
   const { payload } = useCurrentUser();
   const api = useMemo(() => new UsersApiService(), []);
 
-  const query = useQuery<IPublicProfile, AxiosError<IQueryError>>({
+  const query = useQuery<IPublicProfile, ApiError>({
     queryKey: ["publicProfile", id],
     queryFn: () => api.getPublicProfile(id!),
     enabled: Boolean(id),
@@ -73,8 +72,7 @@ export const PublicProfilePage = () => {
     );
   }
 
-  const apiError = (query.error?.response?.data as IQueryError | undefined)
-    ?.error;
+  const apiError = apiErrorMessage(query.error);
 
   if (query.isError || !query.data) {
     return (

@@ -2,12 +2,11 @@
 
 import { useCallback, useMemo, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { AxiosError } from "axios";
 import { PostsApiService } from "@/src/share/api/PostsApiService";
 import { CommentsApiService } from "@/src/share/api/CommentsApiService";
-import { IQueryError } from "@/src/share/api/model/api";
 import { ICommentRow } from "@/src/share/api/model/comments";
 import { IPostRow } from "@/src/share/api/model/posts";
+import { apiErrorMessage } from "@/src/share/api/errors";
 
 /**
  * Posts per page in each tab.
@@ -38,12 +37,8 @@ export interface ActivityResult<T> {
   loadMore: () => void;
 }
 
-const describe = (error: unknown): string => {
-  const message = (error as AxiosError<IQueryError>)?.response?.data?.error;
-  return typeof message === "string" && message.length > 0
-    ? message
-    : "Could not load this. Please try again.";
-};
+const describe = (error: unknown): string =>
+  apiErrorMessage(error) ?? "Could not load this. Please try again.";
 
 /**
  * One member's posts, newest first.

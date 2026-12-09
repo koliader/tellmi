@@ -2,12 +2,11 @@
 
 import { useCallback, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AxiosError } from "axios";
 import { UsersApiService, MAX_AVATAR_BYTES } from "@/src/share/api/UsersApiService";
-import { IQueryError } from "@/src/share/api/model/api";
 import { IUserRes, IUpdateUserReq } from "@/src/share/api/model/users";
 import { avatarUrl } from "@/src/share/lib/avatar";
 import { resizeAvatar } from "@/src/share/lib/resizeAvatar";
+import { ApiError, apiErrorMessage } from "@/src/share/api/errors";
 
 /** Matches the API's bound, so the form can say so before a round trip. */
 const MAX_BIO = 500;
@@ -78,7 +77,7 @@ export const useProfile = () => {
   const queryClient = useQueryClient();
   const api = new UsersApiService();
 
-  const meQuery = useQuery<IUserRes, AxiosError<IQueryError>>({
+  const meQuery = useQuery<IUserRes, ApiError>({
     queryKey: ["me"],
     queryFn: () => api.getMe(),
   });
@@ -102,13 +101,10 @@ export const useProfile = () => {
   }
 
   const serverError = useCallback((error: unknown): string => {
-    const message = (error as AxiosError<IQueryError>)?.response?.data?.error;
-    return typeof message === "string" && message.length > 0
-      ? message
-      : "Something went wrong. Please try again.";
+    return apiErrorMessage(error) ?? "Something went wrong. Please try again.";
   }, []);
 
-  const updateMutation = useMutation<IUserRes, AxiosError<IQueryError>, IUpdateUserReq>({
+  const updateMutation = useMutation<IUserRes, ApiError, IUpdateUserReq>({
     mutationKey: ["update profile"],
     mutationFn: (req: IUpdateUserReq) => api.updateMe(req),
     /*
@@ -124,7 +120,7 @@ export const useProfile = () => {
     },
   });
 
-  const avatarMutation = useMutation<IUserRes, AxiosError<IQueryError>, File>({
+  const avatarMutation = useMutation<IUserRes, ApiError, File>({
     mutationKey: ["update avatar"],
     mutationFn: async (file: File) => {
       // Resized before upload: a phone photo is routinely megabytes and the API
@@ -137,7 +133,7 @@ export const useProfile = () => {
     },
   });
 
-  const removeAvatarMutation = useMutation<IUserRes, AxiosError<IQueryError>, void>({
+  const removeAvatarMutation = useMutation<IUserRes, ApiError, void>({
     mutationKey: ["remove avatar"],
     mutationFn: () => api.removeAvatar(),
     onSuccess: (updated) => {

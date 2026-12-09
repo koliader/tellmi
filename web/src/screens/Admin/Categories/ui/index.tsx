@@ -5,13 +5,12 @@ import { toast } from "@/components/ui/toast";
 import { CreateCategoryForm } from "@/src/feature/CreateCategoryForm";
 import { DataTable, dataTableFeatures } from "@/src/share/ui/DataTable";
 import { CategoriesApiService } from "@/src/share/api/CategoriesApiService";
-import { IQueryError } from "@/src/share/api/model/api";
 import { ICategory } from "@/src/share/api/model/categories";
 import { useQuery } from "@tanstack/react-query";
-import { AxiosError } from "axios";
 import { useEffect } from "react";
 import { CategoryActionsCell } from "./CategoryActionsCell";
 import { CategoryNameCell } from "./CategoryNameCell";
+import { ApiError } from "@/src/share/api/errors";
 
 const helper = createColumnHelper<typeof dataTableFeatures, ICategory>();
 const columns = helper.columns([
@@ -34,7 +33,7 @@ export const AdminCategories = () => {
 
   const { data, error } = useQuery<
     ICategory[],
-    AxiosError<IQueryError>
+    ApiError
   >({
     queryKey: ["categories"],
     queryFn: api.list,

@@ -11,6 +11,7 @@ import {
 } from "react";
 import { Undo2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { apiErrorMessage } from "@/src/share/api/errors";
 
 /**
  * How long an undo stays available.
@@ -160,9 +161,8 @@ export const UndoProvider = ({ children }: { children: React.ReactNode }) => {
 
 /** Reads a message out of a failure, falling back to something plain. */
 const readableError = (cause: unknown): string => {
-  const message = (cause as { response?: { data?: { error?: string } } })
-    ?.response?.data?.error;
-  if (typeof message === "string" && message.length > 0) {
+  const message = apiErrorMessage(cause);
+  if (message) {
     return message;
   }
   return cause instanceof Error && cause.message

@@ -8,16 +8,15 @@ import {
 } from "@tanstack/react-query";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { AxiosError } from "axios";
 import { CategoriesApiService } from "@/src/share/api/CategoriesApiService";
 import { PostsApiService } from "@/src/share/api/PostsApiService";
-import { IQueryError } from "@/src/share/api/model/api";
 import { ICategory } from "@/src/share/api/model/categories";
 import {
   IPostRow,
   IPostsListRes,
   TPostsSort,
 } from "@/src/share/api/model/posts";
+import { ApiError } from "@/src/share/api/errors";
 
 /** Posts fetched per infinite-scroll batch. */
 export const POSTS_BATCH_SIZE = 5;
@@ -80,7 +79,7 @@ export interface IUsePostsFeed {
   isFetchingNextPage: boolean;
   hasNextPage: boolean;
   fetchNextPage: () => void;
-  error: AxiosError<IQueryError> | null;
+  error: ApiError | null;
   filters: IPostsFilters;
   /** Live text input value, which leads the debounced URL. */
   searchInput: string;
@@ -154,7 +153,7 @@ export const usePostsFeed = (
 
   const query = useInfiniteQuery<
     IPostsListRes,
-    AxiosError<IQueryError>,
+    ApiError,
     InfiniteData<IPostsListRes, number>,
     PostsQueryKey,
     number
@@ -214,7 +213,7 @@ export const usePostsFeed = (
   // first one is the cheapest to read.
   const totalCount = data?.pages[0]?.totalCount ?? 0;
 
-  const { data: categories } = useQuery<ICategory[], AxiosError<IQueryError>>({
+  const { data: categories } = useQuery<ICategory[], ApiError>({
     queryKey: ["categories"],
     queryFn: categoriesApi.list,
   });

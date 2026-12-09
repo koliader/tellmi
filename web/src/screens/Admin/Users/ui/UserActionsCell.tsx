@@ -2,7 +2,6 @@
 
 import { useState, FC } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { AxiosError } from "axios";
 import { Ban, Loader2, MoreVertical, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -23,9 +22,9 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { toast } from "@/components/ui/toast";
 import { UsersApiService } from "@/src/share/api/UsersApiService";
-import { IQueryError } from "@/src/share/api/model/api";
 import { IUserRes } from "@/src/share/api/model/users";
 import { tokenStorage } from "@/src/share/api/tokenStorage";
+import { ApiError, apiErrorMessage } from "@/src/share/api/errors";
 
 interface UserActionsCellProps {
   user: IUserRes;
@@ -44,7 +43,7 @@ export const UserActionsCell: FC<UserActionsCellProps> = ({ user }) => {
 
   const mutation = useMutation<
     IUserRes,
-    AxiosError<IQueryError>,
+    ApiError,
     { id: string; isBlocked: boolean }
   >({
     mutationFn: ({ id, isBlocked: next }) => usersApi.setBlocked(id, next),
@@ -64,7 +63,7 @@ export const UserActionsCell: FC<UserActionsCellProps> = ({ user }) => {
         type: "error",
         title: isBlocked ? "Unblock user error" : "Block user error",
         description:
-          error.response?.data?.error ?? "Failed to update the account",
+          apiErrorMessage(error) ?? "Failed to update the account",
       });
     },
   });

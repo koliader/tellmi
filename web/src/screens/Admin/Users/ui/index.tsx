@@ -3,11 +3,9 @@
 import { useEffect, FC } from "react";
 import { createColumnHelper } from "@tanstack/react-table";
 import { useQuery } from "@tanstack/react-query";
-import { AxiosError } from "axios";
 import { toast } from "@/components/ui/toast";
 import { DataTable, dataTableFeatures } from "@/src/share/ui/DataTable";
 import { UsersApiService } from "@/src/share/api/UsersApiService";
-import { IQueryError } from "@/src/share/api/model/api";
 import { IUserRes } from "@/src/share/api/model/users";
 import { ERole } from "@/src/share/types/token";
 import { UserCell } from "./UserCell";
@@ -15,6 +13,7 @@ import { RoleCell } from "./RoleCell";
 import { BlockedCell } from "./BlockedCell";
 import { UserActionsCell } from "./UserActionsCell";
 import { JoinedCell } from "./JoinedCell";
+import { ApiError } from "@/src/share/api/errors";
 
 const usersApi = new UsersApiService();
 
@@ -64,7 +63,7 @@ const columns = helper.columns([
 ]);
 
 export const AdminUsers = () => {
-  const { data, error, isPending } = useQuery<IUserRes[], AxiosError<IQueryError>>({
+  const { data, error, isPending } = useQuery<IUserRes[], ApiError>({
     queryKey: ["users"],
     queryFn: () => usersApi.list(),
   });

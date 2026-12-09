@@ -2,12 +2,11 @@
 
 import { useMemo } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
-import { AxiosError } from "axios";
 import { CategoriesApiService } from "@/src/share/api/CategoriesApiService";
 import { PostsApiService } from "@/src/share/api/PostsApiService";
-import { IQueryError } from "@/src/share/api/model/api";
 import { ICategory } from "@/src/share/api/model/categories";
 import { IPostRow, IPostsListRes } from "@/src/share/api/model/posts";
+import { ApiError, apiErrorMessage } from "@/src/share/api/errors";
 
 const postsApi = new PostsApiService();
 const categoriesApi = new CategoriesApiService();
@@ -88,15 +87,8 @@ export interface IHomeData {
   retry: () => void;
 }
 
-const errorMessage = (err: unknown, fallback: string): string => {
-  if (err && typeof err === "object" && "response" in err) {
-    const { response } = err as AxiosError<IQueryError>;
-    if (response?.data?.error) {
-      return response.data.error;
-    }
-  }
-  return fallback;
-};
+const errorMessage = (err: unknown, fallback: string): string =>
+  apiErrorMessage(err) ?? fallback;
 
 /**
  * Loads everything the home page shows.
@@ -118,7 +110,7 @@ const errorMessage = (err: unknown, fallback: string): string => {
  *    invalidation keeps the numbers on screen instead of blanking them.
  */
 export const useHomeData = (): IHomeData => {
-  const postsQuery = useQuery<IPostsListRes, AxiosError<IQueryError>>({
+  const postsQuery = useQuery<IPostsListRes, ApiError>({
     queryKey: ["home", "posts"],
     queryFn: () =>
       postsApi.list({ limit: RECENT_SAMPLE_SIZE, offset: 0, sort: "newest" }),
@@ -133,7 +125,7 @@ export const useHomeData = (): IHomeData => {
     retry: 1,
   });
 
-  const categoriesQuery = useQuery<ICategory[], AxiosError<IQueryError>>({
+  const categoriesQuery = useQuery<ICategory[], ApiError>({
     queryKey: ["categories"],
     queryFn: () => categoriesApi.list(),
     retry: 1,

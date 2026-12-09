@@ -12,9 +12,8 @@ import {
   ICreateCategoryReq,
 } from "@/src/share/api/model/categories";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { AxiosError } from "axios";
-import { IQueryError } from "@/src/share/api/model/api";
 import { toast } from "@/components/ui/toast";
+import { ApiError, apiErrorMessage } from "@/src/share/api/errors";
 
 export const CreateCategoryForm: FC = () => {
   const queryClient = useQueryClient();
@@ -24,7 +23,7 @@ export const CreateCategoryForm: FC = () => {
   const api = new CategoriesApiService();
   const { mutate, error, isPending, isSuccess } = useMutation<
     ICategory,
-    AxiosError<IQueryError>,
+    ApiError,
     ICreateCategoryReq
   >({
     mutationKey: ["create category"],
@@ -39,7 +38,7 @@ export const CreateCategoryForm: FC = () => {
       toast.add({
         type: "error",
         title: "Category creation error",
-        description: error.response?.data?.error ?? "Failed to create category",
+        description: apiErrorMessage(error) ?? "Failed to create category",
       });
     }
     if (isSuccess) {

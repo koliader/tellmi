@@ -4,17 +4,16 @@ import { tokenStorage } from "@/src/share/api/tokenStorage";
 import { useMutation } from "@tanstack/react-query";
 import { UsersApiService } from "@/src/share/api/UsersApiService";
 import { IAuthRes, ILoginReq } from "@/src/share/api/model/users";
-import { AxiosError } from "axios";
-import { IQueryError } from "@/src/share/api/model/api";
 import { toast } from "@/components/ui/toast";
 import { AuthForm } from "@/src/widgets/AuthForm";
+import { ApiError, apiErrorMessage } from "@/src/share/api/errors";
 
 const usersApi = new UsersApiService();
 
 export const LoginPage = () => {
   const mutation = useMutation<
     IAuthRes,
-    AxiosError<IQueryError>,
+    ApiError,
     ILoginReq
   >({
     mutationKey: ["login"],
@@ -30,7 +29,7 @@ export const LoginPage = () => {
     onError(err) {
       toast.add({
         title: "Authentication",
-        description: `Err to authenticate user ${(err as AxiosError<IQueryError>)?.response?.data.error || "Login failed"}`,
+        description: `Err to authenticate user ${apiErrorMessage(err) ?? "Login failed"}`,
       });
     },
   });

@@ -4,15 +4,14 @@ import { tokenStorage } from "@/src/share/api/tokenStorage";
 import { useMutation } from "@tanstack/react-query";
 import { UsersApiService } from "@/src/share/api/UsersApiService";
 import { IAuthRes, IRegisterReq } from "@/src/share/api/model/users";
-import { AxiosError } from "axios";
-import { IQueryError } from "@/src/share/api/model/api";
 import { toast } from "@/components/ui/toast";
 import { AuthForm } from "@/src/widgets/AuthForm";
+import { ApiError, apiErrorMessage } from "@/src/share/api/errors";
 
 const usersApi = new UsersApiService();
 
 export const RegisterPage = () => {
-  const mutation = useMutation<IAuthRes, AxiosError<IQueryError>, IRegisterReq>(
+  const mutation = useMutation<IAuthRes, ApiError, IRegisterReq>(
     {
       mutationKey: ["register"],
       // The form also carries username and password, plus the optional email.
@@ -34,8 +33,7 @@ export const RegisterPage = () => {
         toast.add({
           title: "Registration",
           description:
-            (err as AxiosError<IQueryError>)?.response?.data.error ||
-            "Registration failed",
+            apiErrorMessage(err) ?? "Registration failed",
         });
       },
     },

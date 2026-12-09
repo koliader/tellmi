@@ -4,14 +4,13 @@ import { useCallback, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useUndo } from "@/src/share/ui/UndoProvider";
 import { useRouter } from "next/navigation";
-import { AxiosError } from "axios";
 import { CommentsApiService } from "@/src/share/api/CommentsApiService";
 import { PostsApiService } from "@/src/share/api/PostsApiService";
 import { tokenStorage } from "@/src/share/api/tokenStorage";
-import { IQueryError } from "@/src/share/api/model/api";
 import { ICommentRow, IEditCommentReq } from "@/src/share/api/model/comments";
 import { IPostRow } from "@/src/share/api/model/posts";
 import { ERole } from "@/src/share/types/token";
+import { ApiError } from "@/src/share/api/errors";
 
 const postsApi = new PostsApiService();
 const commentsApi = new CommentsApiService();
@@ -26,7 +25,7 @@ export interface IUsePostView {
   isPending: boolean;
   isCommentsPending: boolean;
   notFound: boolean;
-  error: AxiosError<IQueryError> | null;
+  error: ApiError | null;
   /** True when the signed-in user authored the post or is an admin. */
   canManage: boolean;
   isSignedIn: boolean;
@@ -65,7 +64,7 @@ export const usePostView = (postId: string): IUsePostView => {
     data: post,
     isPending,
     error,
-  } = useQuery<IPostRow, AxiosError<IQueryError>>({
+  } = useQuery<IPostRow, ApiError>({
     queryKey: postKey(postId),
     queryFn: () => postsApi.getById(postId),
     enabled: Boolean(postId),
@@ -73,7 +72,7 @@ export const usePostView = (postId: string): IUsePostView => {
 
   const { data: comments, isPending: isCommentsPending } = useQuery<
     ICommentRow[],
-    AxiosError<IQueryError>
+    ApiError
   >({
     queryKey: commentsKey(postId),
     queryFn: () => commentsApi.listByPost(postId),
@@ -89,7 +88,7 @@ export const usePostView = (postId: string): IUsePostView => {
 
   const createCommentMutation = useMutation<
     { id?: number },
-    AxiosError<IQueryError>,
+    ApiError,
     string
   >({
     mutationFn: (comment) =>
@@ -110,7 +109,7 @@ export const usePostView = (postId: string): IUsePostView => {
     },
   });
 
-  const deletePostMutation = useMutation<void, AxiosError<IQueryError>, void>({
+  const deletePostMutation = useMutation<void, ApiError, void>({
     mutationFn: () => postsApi.remove(postId),
     onSuccess: async () => {
       /*
@@ -140,7 +139,7 @@ export const usePostView = (postId: string): IUsePostView => {
 
   const editCommentMutation = useMutation<
     void,
-    AxiosError<IQueryError>,
+    ApiError,
     IEditCommentReq
   >({
     mutationFn: (req) => commentsApi.edit(req),
@@ -151,7 +150,7 @@ export const usePostView = (postId: string): IUsePostView => {
 
   const deleteCommentMutation = useMutation<
     void,
-    AxiosError<IQueryError>,
+    ApiError,
     number
   >({
     mutationFn: (id) => commentsApi.remove(id),

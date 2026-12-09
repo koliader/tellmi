@@ -3,13 +3,12 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { AxiosError } from "axios";
 import { tokenStorage } from "@/src/share/api/tokenStorage";
 import { UsersApiService } from "@/src/share/api/UsersApiService";
-import { IQueryError } from "@/src/share/api/model/api";
 import { avatarUrl } from "@/src/share/lib/avatar";
 import { IUserRes } from "@/src/share/api/model/users";
 import type { IPayload } from "@/src/share/types/token";
+import { ApiError } from "@/src/share/api/errors";
 
 const usersApi = new UsersApiService();
 
@@ -52,7 +51,7 @@ export const useCurrentUser = (): IUseCurrentUser => {
 
   const { data, error, isPending, isFetching } = useQuery<
     IUserRes,
-    AxiosError<IQueryError>
+    ApiError
   >({
     queryKey: ["getMe"],
     queryFn: () => usersApi.getMe(),

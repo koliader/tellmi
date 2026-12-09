@@ -5,15 +5,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import { AxiosError } from "axios";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PostsApiService } from "@/src/share/api/PostsApiService";
 import { tokenStorage } from "@/src/share/api/tokenStorage";
-import { IQueryError } from "@/src/share/api/model/api";
 import { IPostRow } from "@/src/share/api/model/posts";
 import { ERole } from "@/src/share/types/token";
 import { PostForm } from "@/src/widgets/PostForm/ui";
+import { ApiError } from "@/src/share/api/errors";
 
 const postsApi = new PostsApiService();
 
@@ -28,7 +27,7 @@ export const EditPostPage: FC<EditPostPageProps> = ({ postId }) => {
 
   const { data: post, isPending, error } = useQuery<
     IPostRow,
-    AxiosError<IQueryError>
+    ApiError
   >({
     queryKey: ["post", postId],
     queryFn: () => postsApi.getById(postId),

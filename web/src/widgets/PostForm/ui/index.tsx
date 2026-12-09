@@ -3,7 +3,6 @@ import { Controller, useForm } from "react-hook-form";
 import { FC, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AxiosError } from "axios";
 import { IPostFormValues } from "../types/types";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
@@ -23,8 +22,8 @@ import { CategoriesApiService } from "@/src/share/api/CategoriesApiService";
 import { PostsApiService } from "@/src/share/api/PostsApiService";
 import { ICategory } from "@/src/share/api/model/categories";
 import { IPostRow } from "@/src/share/api/model/posts";
-import { IQueryError } from "@/src/share/api/model/api";
 import { toast } from "@/components/ui/toast";
+import { ApiError, apiErrorMessage } from "@/src/share/api/errors";
 
 const categoriesApi = new CategoriesApiService();
 const postsApi = new PostsApiService();
@@ -65,7 +64,7 @@ export const PostForm: FC<PostFormProps> = ({ post }) => {
     isPending: isCategoriesPending,
     isError: isCategoriesError,
     refetch: refetchCategories,
-  } = useQuery<ICategory[], AxiosError<IQueryError>>({
+  } = useQuery<ICategory[], ApiError>({
     queryKey: ["categories"],
     queryFn: () => categoriesApi.list(),
     staleTime: 5 * 60 * 1000,
@@ -75,7 +74,7 @@ export const PostForm: FC<PostFormProps> = ({ post }) => {
       console.log(`categories: ${categories}`);
     }
   }, [categories]);
-  const savePost = useMutation<void, AxiosError<IQueryError>, IPostFormValues>({
+  const savePost = useMutation<void, ApiError, IPostFormValues>({
     mutationFn: async (values) => {
       const payload = {
         title: values.title,
@@ -119,7 +118,7 @@ export const PostForm: FC<PostFormProps> = ({ post }) => {
       toast.add({
         type: "error",
         title: post ? "Edit post" : "Create post",
-        description: err?.response?.data?.error ?? "Failed to save post",
+        description: apiErrorMessage(err) ?? "Failed to save post",
       });
     },
   });
