@@ -14,6 +14,11 @@ linters:
     - ineffassign
   exclusions:
     generated: strict
+    rules:
+      # Doc comments on every exported name: services are internal/ packages
+      # with no outside readers, so these are left to judgement, not the linter.
+      - linters: [revive]
+        text: "^(exported|package-comments):"
 
 formatters:
   enable:
