@@ -11,11 +11,12 @@ import (
 )
 
 func (c *Client) Register(ctx context.Context, req model.RegisterReq) (*pb.AuthRes, *codes.Code, error) {
-	if err := c.Connect(&ctx); err != nil {
+	client, err := c.grpcClient()
+	if err != nil {
 		return nil, nil, err
 	}
 
-	res, err := usersGrpcServiceClient.Register(ctx, &pb.RegisterReq{
+	res, err := client.Register(ctx, &pb.RegisterReq{
 		Username: req.Username,
 		Password: req.Password,
 		Email:    req.Email,
@@ -34,11 +35,12 @@ func (c *Client) SetUserBlocked(
 	headers model.AuthHeaders,
 ) (*pb.User, *codes.Code, error) {
 	authCtx := middleware.CreateAuthMetadata(ctx, headers.Token)
-	if err := c.Connect(&authCtx); err != nil {
+	client, err := c.grpcClient()
+	if err != nil {
 		return nil, nil, err
 	}
 
-	res, err := usersGrpcServiceClient.SetUserBlocked(authCtx, &pb.SetUserBlockedReq{
+	res, err := client.SetUserBlocked(authCtx, &pb.SetUserBlockedReq{
 		Id:        req.ID,
 		IsBlocked: req.IsBlocked,
 	})
@@ -50,11 +52,12 @@ func (c *Client) SetUserBlocked(
 }
 
 func (c *Client) Login(ctx context.Context, req model.LoginReq) (*pb.AuthRes, *codes.Code, error) {
-	if err := c.Connect(&ctx); err != nil {
+	client, err := c.grpcClient()
+	if err != nil {
 		return nil, nil, err
 	}
 
-	res, err := usersGrpcServiceClient.Login(ctx, &pb.LoginReq{
+	res, err := client.Login(ctx, &pb.LoginReq{
 		Username: req.Username,
 		Password: req.Password,
 	})
@@ -66,11 +69,12 @@ func (c *Client) Login(ctx context.Context, req model.LoginReq) (*pb.AuthRes, *c
 }
 
 func (c *Client) Refresh(ctx context.Context, req model.RefreshReq) (*pb.RefreshRes, *codes.Code, error) {
-	if err := c.Connect(&ctx); err != nil {
+	client, err := c.grpcClient()
+	if err != nil {
 		return nil, nil, err
 	}
 
-	res, err := usersGrpcServiceClient.Refresh(ctx, &pb.RefreshReq{
+	res, err := client.Refresh(ctx, &pb.RefreshReq{
 		RefreshToken: req.RefreshToken,
 	})
 	if err != nil {
@@ -82,11 +86,12 @@ func (c *Client) Refresh(ctx context.Context, req model.RefreshReq) (*pb.Refresh
 
 // GetPublicProfile takes no auth headers, matching the rpc: a profile is public.
 func (c *Client) GetPublicProfile(ctx context.Context, id string) (*pb.PublicProfileRes, *codes.Code, error) {
-	if err := c.Connect(&ctx); err != nil {
+	client, err := c.grpcClient()
+	if err != nil {
 		return nil, nil, err
 	}
 
-	res, err := usersGrpcServiceClient.GetPublicProfile(ctx, &pb.IdReq{Id: id})
+	res, err := client.GetPublicProfile(ctx, &pb.IdReq{Id: id})
 	if err != nil {
 		return nil, errgrpc.GetErrorCode(err), errgrpc.ErrorResponse(err)
 	}
@@ -96,11 +101,12 @@ func (c *Client) GetPublicProfile(ctx context.Context, id string) (*pb.PublicPro
 
 func (c *Client) GetUserById(ctx context.Context, req *model.IDReq, headers model.AuthHeaders) (*pb.UserRes, *codes.Code, error) {
 	authCtx := middleware.CreateAuthMetadata(ctx, headers.Token)
-	if err := c.Connect(&ctx); err != nil {
+	client, err := c.grpcClient()
+	if err != nil {
 		return nil, nil, err
 	}
 
-	res, err := usersGrpcServiceClient.GetUserById(authCtx, &pb.IdReq{Id: req.ID})
+	res, err := client.GetUserById(authCtx, &pb.IdReq{Id: req.ID})
 	if err != nil {
 		return nil, errgrpc.GetErrorCode(err), errgrpc.ErrorResponse(err)
 	}
@@ -110,11 +116,12 @@ func (c *Client) GetUserById(ctx context.Context, req *model.IDReq, headers mode
 
 func (c *Client) GetMe(ctx context.Context, headers model.AuthHeaders) (*pb.UserRes, *codes.Code, error) {
 	authCtx := middleware.CreateAuthMetadata(ctx, headers.Token)
-	if err := c.Connect(&ctx); err != nil {
+	client, err := c.grpcClient()
+	if err != nil {
 		return nil, nil, err
 	}
 
-	res, err := usersGrpcServiceClient.GetMe(authCtx, &pb.Empty{})
+	res, err := client.GetMe(authCtx, &pb.Empty{})
 	if err != nil {
 		return nil, errgrpc.GetErrorCode(err), errgrpc.ErrorResponse(err)
 	}
@@ -124,11 +131,12 @@ func (c *Client) GetMe(ctx context.Context, headers model.AuthHeaders) (*pb.User
 
 func (c *Client) ListUsers(ctx context.Context, headers model.AuthHeaders) (*pb.ListUserRes, *codes.Code, error) {
 	authCtx := middleware.CreateAuthMetadata(ctx, headers.Token)
-	if err := c.Connect(&ctx); err != nil {
+	client, err := c.grpcClient()
+	if err != nil {
 		return nil, nil, err
 	}
 
-	res, err := usersGrpcServiceClient.ListUsers(authCtx, &pb.Empty{})
+	res, err := client.ListUsers(authCtx, &pb.Empty{})
 	if err != nil {
 		return nil, errgrpc.GetErrorCode(err), errgrpc.ErrorResponse(err)
 	}
@@ -138,11 +146,12 @@ func (c *Client) ListUsers(ctx context.Context, headers model.AuthHeaders) (*pb.
 
 func (c *Client) UpdateUser(ctx context.Context, req model.UpdateUserReq, headers model.AuthHeaders) (*pb.UserRes, *codes.Code, error) {
 	authCtx := middleware.CreateAuthMetadata(ctx, headers.Token)
-	if err := c.Connect(&ctx); err != nil {
+	client, err := c.grpcClient()
+	if err != nil {
 		return nil, nil, err
 	}
 
-	res, err := usersGrpcServiceClient.UpdateUser(authCtx, &pb.UpdateUserReq{
+	res, err := client.UpdateUser(authCtx, &pb.UpdateUserReq{
 		Username: req.Username,
 		Email:    req.Email,
 		Bio:      req.Bio,
@@ -159,11 +168,12 @@ func (c *Client) UpdateUser(ctx context.Context, req model.UpdateUserReq, header
 // beyond "this is meant to be an avatar".
 func (c *Client) SetUserAvatar(ctx context.Context, data []byte, headers model.AuthHeaders) (*pb.UserRes, *codes.Code, error) {
 	authCtx := middleware.CreateAuthMetadata(ctx, headers.Token)
-	if err := c.Connect(&ctx); err != nil {
+	client, err := c.grpcClient()
+	if err != nil {
 		return nil, nil, err
 	}
 
-	res, err := usersGrpcServiceClient.SetUserAvatar(authCtx, &pb.SetUserAvatarReq{
+	res, err := client.SetUserAvatar(authCtx, &pb.SetUserAvatarReq{
 		Data: data,
 	})
 	if err != nil {
@@ -175,11 +185,12 @@ func (c *Client) SetUserAvatar(ctx context.Context, data []byte, headers model.A
 
 func (c *Client) RemoveUserAvatar(ctx context.Context, headers model.AuthHeaders) (*pb.UserRes, *codes.Code, error) {
 	authCtx := middleware.CreateAuthMetadata(ctx, headers.Token)
-	if err := c.Connect(&ctx); err != nil {
+	client, err := c.grpcClient()
+	if err != nil {
 		return nil, nil, err
 	}
 
-	res, err := usersGrpcServiceClient.RemoveUserAvatar(authCtx, &pb.Empty{})
+	res, err := client.RemoveUserAvatar(authCtx, &pb.Empty{})
 	if err != nil {
 		return nil, errgrpc.GetErrorCode(err), errgrpc.ErrorResponse(err)
 	}
@@ -190,11 +201,12 @@ func (c *Client) RemoveUserAvatar(ctx context.Context, headers model.AuthHeaders
 // GetUserAvatar is unauthenticated, matching the rpc: an avatar is public
 // content that appears beside other members' posts.
 func (c *Client) GetUserAvatar(ctx context.Context, id string) (*pb.AvatarRes, *codes.Code, error) {
-	if err := c.Connect(&ctx); err != nil {
+	client, err := c.grpcClient()
+	if err != nil {
 		return nil, nil, err
 	}
 
-	res, err := usersGrpcServiceClient.GetUserAvatar(ctx, &pb.IdReq{Id: id})
+	res, err := client.GetUserAvatar(ctx, &pb.IdReq{Id: id})
 	if err != nil {
 		return nil, errgrpc.GetErrorCode(err), errgrpc.ErrorResponse(err)
 	}

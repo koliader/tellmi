@@ -1,8 +1,8 @@
 package users_client
 
 import (
-	"context"
 	"fmt"
+	"sync"
 
 	"go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc"
 	"google.golang.org/grpc"
@@ -11,10 +11,15 @@ import (
 	"github.com/koliader/tellmi-sdk/proto/pb"
 )
 
-var usersGrpcServiceClient pb.UsersClient
-
+// Client talks to the users gRPC service over one connection, opened on the
+// first call and shared by every call after it.
 type Client struct {
 	serviceAddress string
+
+	once   sync.Once
+	conn   *grpc.ClientConn
+	client pb.UsersClient
+	err    error
 }
 
 func NewClient(serviceAddress string) *Client {
@@ -23,21 +28,27 @@ func NewClient(serviceAddress string) *Client {
 	}
 }
 
-func (c *Client) Connect(ctx *context.Context) error {
-	conn, err := grpc.DialContext(*ctx, c.serviceAddress,
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
-		grpc.WithStatsHandler(otelgrpc.NewClientHandler()),
-		grpc.WithDefaultServiceConfig(`{"loadBalancingConfig": [{"round_robin": {}}]}`),
-		grpc.WithBlock(),
-	)
-	if err != nil {
-		usersGrpcServiceClient = nil
-		return fmt.Errorf("connection to users gRPC service failed: %v", err)
-	}
-	if usersGrpcServiceClient != nil {
-		conn.Close()
+func (c *Client) grpcClient() (pb.UsersClient, error) {
+	c.once.Do(func() {
+		conn, err := grpc.NewClient(c.serviceAddress,
+			grpc.WithTransportCredentials(insecure.NewCredentials()),
+			grpc.WithStatsHandler(otelgrpc.NewClientHandler()),
+			grpc.WithDefaultServiceConfig(`{"loadBalancingConfig": [{"round_robin": {}}]}`),
+		)
+		if err != nil {
+			c.err = fmt.Errorf("connection to users gRPC service failed: %v", err)
+			return
+		}
+		c.conn = conn
+		c.client = pb.NewUsersClient(conn)
+	})
+	return c.client, c.err
+}
+
+// Close releases the connection, if one was opened.
+func (c *Client) Close() error {
+	if c.conn == nil {
 		return nil
 	}
-	usersGrpcServiceClient = pb.NewUsersClient(conn)
-	return nil
+	return c.conn.Close()
 }

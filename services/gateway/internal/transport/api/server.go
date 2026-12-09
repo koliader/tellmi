@@ -131,8 +131,12 @@ func (s *Server) setupRouter() {
 const shutdownTimeout = 20 * time.Second
 
 // Serve answers HTTP on address until ctx is cancelled, then stops accepting
-// connections and waits for in-flight requests to finish.
+// connections and waits for in-flight requests to finish. The gRPC client
+// connections are closed once nothing can use them.
 func (s *Server) Serve(ctx context.Context, address string) error {
+	defer s.usersClient.Close()
+	defer s.postsClient.Close()
+
 	srv := &http.Server{Addr: address, Handler: s.router}
 
 	errs := make(chan error, 1)
