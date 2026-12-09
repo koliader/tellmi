@@ -4,7 +4,7 @@ import {
   HEX_COLOR_REGEX,
   PRESET_COLORS,
 } from "@/src/share/ui/ColorPicker";
-import { FC, useEffect, useState } from "react";
+import { FC, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { CategoriesApiService } from "@/src/share/api/CategoriesApiService";
 import {
@@ -21,27 +21,21 @@ export const CreateCategoryForm: FC = () => {
   const [color, setColor] = useState<string>("#000000");
 
   const api = new CategoriesApiService();
-  const { mutate, error, isPending, isSuccess } = useMutation<
+  const { mutate, isPending } = useMutation<
     ICategory,
     ApiError,
     ICreateCategoryReq
   >({
     mutationKey: ["create category"],
     mutationFn: (req: ICreateCategoryReq) => api.create(req),
-  });
-
-  const submit = () => {
-    mutate({ name, color });
-  };
-  useEffect(() => {
-    if (error) {
+    onError: (error) => {
       toast.add({
         type: "error",
         title: "Category creation error",
         description: apiErrorMessage(error) ?? "Failed to create category",
       });
-    }
-    if (isSuccess) {
+    },
+    onSuccess: () => {
       toast.add({
         title: "Category created!",
         type: "success",
@@ -49,8 +43,12 @@ export const CreateCategoryForm: FC = () => {
       setName("");
       setColor("#000000");
       queryClient.invalidateQueries({ queryKey: ["categories"] });
-    }
-  }, [isPending, isSuccess, error]);
+    },
+  });
+
+  const submit = () => {
+    mutate({ name, color });
+  };
   return (
     <form
       className="flex gap-2 max-w-96"

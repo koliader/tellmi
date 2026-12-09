@@ -1,13 +1,12 @@
 "use client";
 
-import { useEffect, FC } from "react";
+import { useEffect } from "react";
 import { createColumnHelper } from "@tanstack/react-table";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "@/components/ui/toast";
 import { DataTable, dataTableFeatures } from "@/src/share/ui/DataTable";
 import { UsersApiService } from "@/src/share/api/UsersApiService";
 import { IUserRes } from "@/src/share/api/model/users";
-import { ERole } from "@/src/share/types/token";
 import { UserCell } from "./UserCell";
 import { RoleCell } from "./RoleCell";
 import { BlockedCell } from "./BlockedCell";

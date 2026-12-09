@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { tokenStorage } from "@/src/share/api/tokenStorage";
@@ -9,6 +9,7 @@ import { avatarUrl } from "@/src/share/lib/avatar";
 import { IUserRes } from "@/src/share/api/model/users";
 import type { IPayload } from "@/src/share/types/token";
 import { ApiError } from "@/src/share/api/errors";
+import { useTokenPayload } from "@/src/share/api/useTokenPayload";
 
 const usersApi = new UsersApiService();
 
@@ -43,11 +44,7 @@ export interface IUseCurrentUser {
  */
 export const useCurrentUser = (): IUseCurrentUser => {
   const router = useRouter();
-  const [payload, setPayload] = useState<IPayload | null>(null);
-
-  useEffect(() => {
-    setPayload(tokenStorage.getPayload());
-  }, []);
+  const { payload } = useTokenPayload();
 
   const { data, error, isPending, isFetching } = useQuery<
     IUserRes,

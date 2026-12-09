@@ -1,26 +1,22 @@
 "use client";
 
-import { useEffect, useState, type FC, type PropsWithChildren } from "react";
+import { useEffect, type FC, type PropsWithChildren } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
-import { tokenStorage } from "@/src/share/api/tokenStorage";
+import { useTokenPayload } from "@/src/share/api/useTokenPayload";
 
 type Status = "checking" | "ok" | "redirect-login" | "redirect-home";
 
 export const AdminGate: FC<PropsWithChildren> = ({ children }) => {
   const router = useRouter();
-  const [status, setStatus] = useState<Status>("checking");
-
-  useEffect(() => {
-    const payload = tokenStorage.getPayload();
-    if (!payload) {
-      setStatus("redirect-login");
-    } else if (payload.role !== "ADMIN") {
-      setStatus("redirect-home");
-    } else {
-      setStatus("ok");
-    }
-  }, []);
+  const { payload, isRead } = useTokenPayload();
+  const status: Status = !isRead
+    ? "checking"
+    : !payload
+      ? "redirect-login"
+      : payload.role !== "ADMIN"
+        ? "redirect-home"
+        : "ok";
 
   useEffect(() => {
     if (status === "redirect-login") {

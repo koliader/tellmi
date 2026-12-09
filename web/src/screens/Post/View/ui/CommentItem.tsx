@@ -16,7 +16,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { toast } from "@/components/ui/toast";
 import { UserAvatar } from "@/src/share/ui/UserAvatar";
 import { formatRelativeTime } from "@/src/share/lib/formatRelativeTime";
 import { ICommentRow } from "@/src/share/api/model/comments";

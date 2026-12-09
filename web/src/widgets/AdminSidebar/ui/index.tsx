@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FC } from "react";
+import { useCallback, useState, type FC } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {

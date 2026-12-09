@@ -6,7 +6,7 @@ import {
   useInfiniteQuery,
   useQuery,
 } from "@tanstack/react-query";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { CategoriesApiService } from "@/src/share/api/CategoriesApiService";
 import { PostsApiService } from "@/src/share/api/PostsApiService";

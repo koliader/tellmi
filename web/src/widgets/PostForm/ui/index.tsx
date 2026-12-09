@@ -1,6 +1,6 @@
 "use client";
-import { Controller, useForm } from "react-hook-form";
-import { FC, useEffect } from "react";
+import { Controller, useForm, useWatch } from "react-hook-form";
+import { FC } from "react";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { IPostFormValues } from "../types/types";
@@ -45,7 +45,6 @@ export const PostForm: FC<PostFormProps> = ({ post }) => {
   const {
     register,
     handleSubmit,
-    watch,
     control,
     formState: { errors },
   } = useForm<IPostFormValues>({
@@ -57,7 +56,7 @@ export const PostForm: FC<PostFormProps> = ({ post }) => {
     },
   });
 
-  const title = watch("title") ?? "";
+  const title = useWatch({ control, name: "title" }) ?? "";
 
   const {
     data: categories,
@@ -69,11 +68,6 @@ export const PostForm: FC<PostFormProps> = ({ post }) => {
     queryFn: () => categoriesApi.list(),
     staleTime: 5 * 60 * 1000,
   });
-  useEffect(() => {
-    if (!isCategoriesPending) {
-      console.log(`categories: ${categories}`);
-    }
-  }, [categories]);
   const savePost = useMutation<void, ApiError, IPostFormValues>({
     mutationFn: async (values) => {
       const payload = {

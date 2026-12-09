@@ -60,7 +60,7 @@ export const dataTableFeatures = tableFeatures({
 type TFeatures = typeof dataTableFeatures;
 
 interface DataTableProps<TData extends RowData> {
-  columns: ColumnDef<TFeatures, TData, any>[];
+  columns: ColumnDef<TFeatures, TData, unknown>[];
   data: TData[];
   /** Column id (accessorKey) to render a client-side search input for. */
   searchColumn?: string;
