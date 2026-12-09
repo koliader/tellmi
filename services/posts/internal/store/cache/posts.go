@@ -8,7 +8,6 @@ import (
 
 	"github.com/koliader/tellmi-posts/internal/domain"
 	redisclient "github.com/koliader/tellmi-posts/internal/store/redis"
-	errdb "github.com/koliader/tellmi-sdk/errors/db"
 	"github.com/redis/go-redis/v9"
 )
 
@@ -22,6 +21,9 @@ const FeedDepth = 300
 // Redis: entries written by an older PostRow are missing createdAt,
 // commentsCount and category.color, so bumping this key retires them.
 const feedKey = "posts:feed:v2"
+
+// ErrCacheMiss reports that a key is not in the cache.
+var ErrCacheMiss = errors.New("cache miss")
 
 type PostsCache struct {
 	redis *redisclient.Client
@@ -160,7 +162,7 @@ func (c *PostsCache) GetByID(
 	data, err := c.redis.Get(ctx, key)
 	if err != nil {
 		if errors.Is(err, redis.Nil) {
-			return nil, errdb.ErrCacheMiss
+			return nil, ErrCacheMiss
 		}
 
 		return nil, fmt.Errorf("get post from cache: %w", err)

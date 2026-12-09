@@ -274,7 +274,7 @@ func (s *Service) GetPostByID(
 	}
 
 	// Cache miss is expected.
-	if !errors.Is(err, errdb.ErrCacheMiss) {
+	if !errors.Is(err, cache.ErrCacheMiss) {
 		log.Warn().
 			Err(err).
 			Msg("failed to get post from cache")

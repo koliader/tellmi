@@ -3,7 +3,6 @@ package errdb
 import (
 	"errors"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
@@ -16,17 +15,8 @@ const (
 	// duplicate is a conflict with data that already exists and often something
 	// to change, while a failed CHECK means the request itself was malformed
 	// and is always a bad request.
-	CheckViolation      = "23514"
-	RedisDeleteKeyError = "error to delete redis key"
-	RedisSetKeyError    = "error to set redis key"
+	CheckViolation = "23514"
 )
-
-var ErrRecordNotFound = pgx.ErrNoRows
-var ErrCacheMiss = errors.New("cache miss")
-
-var ErrUniqueViolation = &pgconn.PgError{
-	Code: UniqueViolation,
-}
 
 func ErrorCode(err error) string {
 	if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok {

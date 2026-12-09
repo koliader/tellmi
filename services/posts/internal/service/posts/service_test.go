@@ -10,9 +10,9 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/koliader/tellmi-posts/internal/domain"
+	"github.com/koliader/tellmi-posts/internal/store/cache"
 	db "github.com/koliader/tellmi-posts/internal/store/db/sqlc"
 	apperr "github.com/koliader/tellmi-sdk/errors"
-	errdb "github.com/koliader/tellmi-sdk/errors/db"
 	"github.com/koliader/tellmi-sdk/token"
 )
 
@@ -95,7 +95,7 @@ func (c *fakeCache) GetByID(_ context.Context, id int64) (*domain.PostRow, error
 	if p, ok := c.byID[id]; ok {
 		return p, nil
 	}
-	return nil, errdb.ErrCacheMiss
+	return nil, cache.ErrCacheMiss
 }
 
 func (c *fakeCache) SetByID(_ context.Context, post *domain.PostRow) error {

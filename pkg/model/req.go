@@ -13,11 +13,6 @@ type AuthHeaders struct {
 	Token string
 }
 
-type PaginationReq struct {
-	Limit  int64 `uri:"limit" form:"limit"`
-	Offset int64 `uri:"offset" form:"offset"`
-}
-
 // ListPostsReq is the query for the posts feed. Search and CategoryID are
 // optional filters (zero/empty means "no filter") and Sort is either
 // "newest" or "oldest".
