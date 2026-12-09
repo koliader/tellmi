@@ -142,3 +142,27 @@ checks 100%. Пропускная способность выросла прим
 | этап 5 | 1976 | 10.3 ms | 32.9 ms | 66.9 ms | 117 ms | 206 ms |
 
 checks 100%.
+
+## Этап 8 (итог)
+
+Всё на ветке `refactor/08-final`, стек пересобран из неё (`make build`, `make run`).
+
+| Проверка | Этап 0 | Итог |
+|---|---|---|
+| `go build` / `go vet` | ok | ok |
+| golangci-lint | не настроен (203 находки при включении) | 0 (doc-комментарии исключены в `.golangci.yml`) |
+| Go-тесты | users FAIL (чужая база на 5432), gateway и posts без тестов | всё ok с `-race`; добавлены тесты gateway и posts |
+| e2e | 5/5 | 7/7 |
+| web lint | 4 ошибки, 10 предупреждений | 0 |
+| web build / tsc | ok | ok |
+| Playwright smoke | нет | 5/5 |
+| CI | вложенный workflow, GitHub его не запускал | `.github/workflows/ci.yml` (ещё не запускался) |
+
+Users-тесты: `make test-db`, затем `DB_SOURCE=postgresql://root:secret@127.0.0.1:5434/tellmi_users_test?sslmode=disable make test`.
+
+| Прогон | rps | med | p95 | p99 | p99.9 | max |
+|---|---|---|---|---|---|---|
+| этап 2 (до правок клиентов) | 638 | 19.9 ms | 69.3 ms | 113 ms | 1.17 s | 42.5 s |
+| этап 8 | 1919 | 10.4 ms | 34.0 ms | 68.8 ms | 115 ms | 339 ms |
+
+checks 100%; `http_req_failed` ≈ 10% по той же причине, что и в базовой линии.
