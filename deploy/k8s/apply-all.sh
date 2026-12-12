@@ -44,6 +44,13 @@ wait_for_avail() {
 
 # Secrets (users-pg-secret, users-secret, posts-pg-secret, posts-secret) are
 # declared inline in the manifests via stringData (no base64 needed).
+# The JWT signing key is the exception: it is generated here on the first run and
+# kept afterwards, so issued tokens stay valid and the key never enters git.
+if [ -z "$(kubectl get secret token-secret --ignore-not-found -o name)" ]; then
+  echo "==> Generating the JWT signing key"
+  token_key="$(openssl rand -base64 32)"
+  kubectl create secret generic token-secret --from-literal=TOKEN_KEY="$token_key"
+fi
 
 echo "==> Migration ConfigMaps"
 kubectl create configmap users-migrations-config --from-file="$REPO_ROOT/services/users/internal/store/db/migration" --dry-run=client -o yaml | kubectl apply -f -

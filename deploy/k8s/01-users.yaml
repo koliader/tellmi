@@ -84,7 +84,7 @@ spec:
             - name: TOKEN_KEY
               valueFrom:
                 secretKeyRef:
-                  name: users-secret
+                  name: token-secret
                   key: TOKEN_KEY
             - name: OTEL_EXPORTER_OTLP_ENDPOINT
               value: "otel-collector:4317"
@@ -126,7 +126,6 @@ metadata:
 type: Opaque
 stringData:
   DB_SOURCE: "postgresql://root:secret@users-postgres-service:5432/tellmi_users?sslmode=disable"
-  TOKEN_KEY: "LLSzBzgxrL4iJ+pbsHHMCGQif1VwPe/FMD3ZWMLg4K4="
 ---
 apiVersion: v1
 kind: ConfigMap
