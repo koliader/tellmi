@@ -193,7 +193,14 @@ func TestReconnectAfterConnectionLoss(t *testing.T) {
 		defer cancel()
 		return c.SendMessage(sendCtx, queue, []byte("after")) == nil
 	}, 20*time.Second, 200*time.Millisecond)
-	require.Equal(t, "after", receive(t, got, 10*time.Second))
+	// Delivery is at-least-once: if the ack for "before" was still in flight
+	// when the connection was cut, the broker redelivers it first. Skip that
+	// duplicate, but nothing else.
+	msg := receive(t, got, 10*time.Second)
+	if msg == "before" {
+		msg = receive(t, got, 10*time.Second)
+	}
+	require.Equal(t, "after", msg)
 	require.True(t, c.IsReady())
 
 	select {
